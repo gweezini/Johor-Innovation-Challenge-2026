@@ -4,18 +4,15 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Award,
-  BarChart3,
   Droplets,
   Eye,
   FileCheck2,
-  FileSpreadsheet,
+  Fuel,
   Landmark,
-  LayoutGrid,
   Loader2,
   Maximize2,
   Minimize2,
   Printer,
-  ShieldCheck,
   Sparkles,
   Upload,
   X,
@@ -41,7 +38,6 @@ import {
   formatRM,
 } from "@/lib/carbon";
 import { BillSourceModal } from "./BillSourceModal";
-import { DockItem, FloatingGlassDock } from "./FloatingGlassDock";
 import { GlassNavBar, NavTabItem } from "./GlassNavBar";
 import { LiquidGlassCard } from "./LiquidGlassCard";
 import { PowerTrendChart } from "./PowerTrendChart";
@@ -295,51 +291,6 @@ export function GreenLogDashboard() {
   const handlePrintPdf = () => {
     window.print();
   };
-
-  const dockItems: DockItem[] = [
-    {
-      id: "all",
-      label: "Overview",
-      icon: LayoutGrid,
-      isActive: activeNavId === "all",
-      onClick: () => handleNavSelect("all"),
-    },
-    {
-      id: "audit",
-      label: "Buyer Audit",
-      icon: ShieldCheck,
-      isActive: activeNavId === "audit",
-      onClick: () => handleNavSelect("audit"),
-    },
-    {
-      id: "bills",
-      label: "Bills & OCR",
-      icon: FileSpreadsheet,
-      isActive: activeNavId === "bills",
-      onClick: () => handleNavSelect("bills"),
-    },
-    {
-      id: "chart",
-      label: "Energy Trend",
-      icon: BarChart3,
-      isActive: activeNavId === "chart",
-      onClick: () => handleNavSelect("chart"),
-    },
-    {
-      id: "incentives",
-      label: "Incentives & Actions",
-      icon: Landmark,
-      isActive: activeNavId === "incentives",
-      onClick: () => handleNavSelect("incentives"),
-    },
-    {
-      id: "pdf",
-      label: "Download A4 PDF",
-      icon: Printer,
-      isActive: false,
-      onClick: handlePrintPdf,
-    },
-  ];
 
   // Metadata for bottom glass thumbnail strip when a module is expanded
   const moduleThumbnails: {
@@ -737,6 +688,22 @@ export function GreenLogDashboard() {
           </div>
         </div>
 
+        {!isExpanded && (
+          <div className="flex items-center justify-between py-0.5">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
+                <Fuel className="h-3.5 w-3.5" />
+              </span>
+              <p className="text-xs font-medium text-slate-400">
+                Commercial Diesel &amp; Fleet (Scope 1)
+              </p>
+            </div>
+            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+              Upcoming · v2.0
+            </span>
+          </div>
+        )}
+
         <div className="flex items-center justify-between pt-1 text-xs">
           <span className="text-[#1B1B19]/65">Annualized Utility Spend</span>
           <span className="font-mono font-bold tabular-nums text-[#1B1B19]">
@@ -1121,7 +1088,7 @@ export function GreenLogDashboard() {
 
   return (
     <>
-      <div className="relative min-h-screen overflow-x-hidden sunset-canvas px-4 pt-3 pb-20 sm:px-6 no-print">
+      <div className="relative min-h-screen overflow-x-hidden sunset-canvas px-4 pt-3 pb-4 sm:px-6 no-print">
         {/* Subtle Translucent Sunset Light Arcs */}
         <div
           aria-hidden="true"
@@ -1256,9 +1223,6 @@ export function GreenLogDashboard() {
           )}
         </div>
       </div>
-
-      {/* Requirement 4: Bottom-Centered Floating Glass Dock */}
-      <FloatingGlassDock items={dockItems} />
 
       {/* VIEW ORIGINAL BILL SOURCE MODAL */}
       <BillSourceModal

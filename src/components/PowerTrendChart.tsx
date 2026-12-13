@@ -46,7 +46,7 @@ export function PowerTrendChart({
     monthlySeries.find((m) => m.month === activeMonthName) ??
     monthlySeries[monthlySeries.length - 1];
 
-  const barHeightClass = expanded ? "h-40" : "h-20";
+  const barHeightClass = expanded ? "h-40" : "h-16";
 
   return (
     <div className="w-full space-y-2.5">

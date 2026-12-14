@@ -9,22 +9,25 @@ import {
 } from "@/lib/carbon";
 
 const GEMINI_TIMEOUT_MS = 8000;
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 
 interface GeminiExtractedBill {
   provider: UtilityProvider;
-  accountHolder?: string;
-  accountNumber?: string;
-  premiseAddress?: string;
-  billingPeriod?: string;
-  usage: number;
-  totalRm: number;
-  confidence?: number;
+  accountHolder?: string | null;
+  accountNumber?: string | null;
+  premiseAddress?: string | null;
+  billingPeriod?: string | null;
+  usage?: number | null;
+  totalRm?: number | null;
+  confidence?: number | null;
   spikePct?: number | null;
 }
 
 function resolveFallbackBill(
   hint: string | null,
   fileName: string | null,
+  fileSize: number | null,
   reason: string
 ): { bill: UtilityBillRecord; fallback: true; fallbackReason: string } {
   const normalized = `${hint ?? ""} ${fileName ?? ""}`.toLowerCase();
@@ -40,7 +43,12 @@ function resolveFallbackBill(
     bill: {
       ...base,
       sourceMode: "fallback",
+      rawConfidence: 0,
+      effectiveConfidence: 0,
+      manuallyConfirmed: false,
       fileName: fileName ?? null,
+      fileSize: fileSize ?? null,
+      fallbackReason: reason,
     },
     fallback: true,
     fallbackReason: reason,
@@ -49,7 +57,8 @@ function resolveFallbackBill(
 
 function sanitizeExtractedBill(
   parsed: GeminiExtractedBill,
-  fileName: string | null
+  fileName: string | null,
+  fileSize: number | null
 ): UtilityBillRecord {
   const provider: UtilityProvider = parsed.provider === "SAJ" ? "SAJ" : "TNB";
   const isTnb = provider === "TNB";
@@ -57,35 +66,25 @@ function sanitizeExtractedBill(
   const usage =
     typeof parsed.usage === "number" && Number.isFinite(parsed.usage) && parsed.usage > 0
       ? Math.round(parsed.usage)
-      : isTnb
-      ? PASIR_GUDANG_TNB_SAMPLE.usage
-      : PASIR_GUDANG_SAJ_SAMPLE.usage;
+      : 0;
 
   const totalRm =
     typeof parsed.totalRm === "number" && Number.isFinite(parsed.totalRm) && parsed.totalRm > 0
       ? Number(parsed.totalRm.toFixed(2))
-      : isTnb
-      ? PASIR_GUDANG_TNB_SAMPLE.totalRm
-      : PASIR_GUDANG_SAJ_SAMPLE.totalRm;
+      : 0;
 
   const rawConfidence =
     typeof parsed.confidence === "number" && Number.isFinite(parsed.confidence)
-      ? Math.min(99, Math.max(40, Math.round(parsed.confidence)))
-      : isTnb
-      ? 96
-      : 94;
+      ?Math.min(99, Math.max(25, Math.round(parsed.confidence)))
+      : 75;
 
   const record: UtilityBillRecord = {
     provider,
     providerName: isTnb ? "Tenaga Nasional Berhad (TNB)" : "Ranhill SAJ Sdn Bhd",
-    accountHolder:
-      parsed.accountHolder?.trim() || "Kilang Precision Pasir Gudang Sdn Bhd",
-    accountNumber:
-      parsed.accountNumber?.trim() || (isTnb ? "2204-8819-4012" : "SAJ-PG-0094821"),
-    premiseAddress:
-      parsed.premiseAddress?.trim() ||
-      "PLO 42, Jalan Keluli 3, Kawasan Perindustrian Pasir Gudang, 81700 Johor",
-    billingPeriod: parsed.billingPeriod?.trim() || "01 Aug 2026 – 31 Aug 2026",
+    accountHolder: parsed.accountHolder?.trim() || "",
+    accountNumber: parsed.accountNumber?.trim() || "",
+    premiseAddress: parsed.premiseAddress?.trim() || "",
+    billingPeriod: parsed.billingPeriod?.trim() || "",
     usage,
     unit: isTnb ? "kWh" : "m3",
     totalRm,
@@ -94,19 +93,21 @@ function sanitizeExtractedBill(
     spikePct:
       typeof parsed.spikePct === "number" && Number.isFinite(parsed.spikePct)
         ? Math.round(parsed.spikePct)
-        : isTnb
-        ? 34
         : null,
     sourceMode: "gemini",
-    fileName,
+      manuallyConfirmed: false,
+        fileName,
+        fileSize,
+        fallbackReason: null,
   };
 
-  return isTnb ? applyTariffGuardrail(record) : record;
+return applyTariffGuardrail(record);
 }
 
 export async function POST(request: NextRequest) {
   let billTypeHint: string | null = null;
   let fileName: string | null = null;
+  let fileSize: number | null = null;
 
   try {
     const formData = await request.formData();
@@ -116,14 +117,40 @@ export async function POST(request: NextRequest) {
 
     if (!(file instanceof File)) {
       return NextResponse.json(
-        resolveFallbackBill(billTypeHint, null, "No image file provided; loaded demo baseline."),
-        { status: 200 }
+        {
+          error: "No image file provided. Please upload a JPG, PNG, or WebP bill image.",
+        },
+        { status: 400 }
       );
     }
 
     fileName = file.name || "uploaded-bill.jpg";
-    const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-    const mimeType = allowedMimeTypes.has(file.type) ? file.type : "image/jpeg";
+    fileSize = file.size;
+
+    if (file.size === 0) {
+      return NextResponse.json(
+        { error: "Uploaded file is empty (0 bytes). Please choose a valid image." },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      return NextResponse.json(
+        { error: "File exceeds 5 MB limit. Please upload a smaller utility bill image." },
+        { status: 400 }
+      );
+    }
+
+    if (file.type && !ALLOWED_MIME_TYPES.has(file.type)) {
+      return NextResponse.json(
+        {
+          error: `Unsupported format (${file.type}). Only JPG, PNG, and WebP images are supported.`,
+        },
+        { status: 400 }
+      );
+    }
+
+    const mimeType = ALLOWED_MIME_TYPES.has(file.type) ? file.type : "image/jpeg";
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
@@ -131,7 +158,8 @@ export async function POST(request: NextRequest) {
         resolveFallbackBill(
           billTypeHint,
           fileName,
-          "GEMINI_API_KEY not configured on server; returned deterministic demo extraction."
+          fileSize,
+          "GEMINI_API_KEY not configured on server; loaded sample demo figures (not live OCR)."
         ),
         { status: 200 }
       );
@@ -144,9 +172,9 @@ export async function POST(request: NextRequest) {
     const abortController = new AbortController();
 
     const extractionPrompt = `You are a Malaysian SME utility bill parser for GreenLog JS-SEZ.
-Analyze the uploaded Malaysian utility bill image (either Tenaga Nasional Berhad / TNB electricity bill or Ranhill SAJ Johor water bill).
+Analyze the uploaded Malaysian utility bill image (Tenaga Nasional Berhad / TNB electricity bill or Ranhill SAJ Johor water bill).
 ${billTypeHint && billTypeHint !== "AUTO" ? `User hint: likely ${billTypeHint}.` : ""}
-Extract:
+Extract ONLY values clearly visible on the document; do NOT invent missing fields (return "" or 0 if unreadable):
 - provider: "TNB" for electricity or "SAJ" for water
 - accountHolder: registered company or account name
 - accountNumber: utility account number
@@ -155,7 +183,7 @@ Extract:
 - usage: total consumption numeric value (kWh for TNB, m3 for SAJ)
 - totalRm: total current bill amount in RM (numeric)
 - confidence: extraction confidence 0-100
-- spikePct: month-over-month spike percentage if visible, else null
+- spikePct: month-over-month percentage change if explicitly visible, else null
 
 Return strictly JSON matching the schema.`;
 
@@ -212,14 +240,15 @@ Return strictly JSON matching the schema.`;
         resolveFallbackBill(
           billTypeHint,
           fileName,
-          "Empty response from Gemini 2.5 Flash; returned demo fallback data."
+          fileSize,
+          "Empty response from Gemini 2.5 Flash; loaded demo fallback data."
         ),
         { status: 200 }
       );
     }
 
     const parsed = JSON.parse(text) as GeminiExtractedBill;
-    const sanitized = sanitizeExtractedBill(parsed, fileName);
+    const sanitized = sanitizeExtractedBill(parsed, fileName, fileSize);
 
     return NextResponse.json(
       {
@@ -237,6 +266,7 @@ Return strictly JSON matching the schema.`;
       resolveFallbackBill(
         billTypeHint,
         fileName,
+        fileSize,
         `Auto-fallback triggered (${message}).`
       ),
       { status: 200 }

@@ -14,7 +14,7 @@ export const DEMO_REFERRAL_ID = "GL-JB-2026-8891";
 
 export type UtilityProvider = "TNB" | "SAJ";
 export type ReportTier = "pending" | "level1" | "level2";
-export type AntiCheatOptionId = "option_a" | "option_b" | "option_c";
+export type AntiCheatOptionId = "option_a" | "option_b" | "option_c" | "option_d";
 
 export interface UtilityBillRecord {
   provider: UtilityProvider;
@@ -53,7 +53,7 @@ export interface CarbonMetricsSummary {
 
 export interface AntiCheatOption {
   id: AntiCheatOptionId;
-  code: "Option A" | "Option B" | "Option C";
+  code: "Option A" | "Option B" | "Option C" | "Option D";
   title: string;
   description: string;
   isValid: boolean;
@@ -83,6 +83,13 @@ export const ANTI_CHEAT_OPTIONS: AntiCheatOption[] = [
     description:
       "Unable to substantiate +34% electricity surge or commit to energy corrective action.",
     isValid: false,
+  },
+  {
+    id: "option_d",
+    code: "Option D",
+    title: "Other reason (please specify)",
+    description: "Custom explanation provided by the enterprise.",
+    isValid: true,
   },
 ];
 
@@ -187,12 +194,12 @@ export function calculateCarbonMetrics(
   const tariffCheck = tnb
     ? checkTnbTariff(tnb.totalRm, tnb.usage, tnb.rawConfidence)
     : {
-        applicable: false,
-        passed: false,
-        rateRmPerKwh: null,
-        effectiveConfidence: 0,
-        warningMessage: null,
-      };
+      applicable: false,
+      passed: false,
+      rateRmPerKwh: null,
+      effectiveConfidence: 0,
+      warningMessage: null,
+    };
 
   return {
     scope2PowerTco2e,

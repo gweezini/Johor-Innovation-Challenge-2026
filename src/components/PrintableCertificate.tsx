@@ -21,6 +21,7 @@ interface PrintableCertificateProps {
   metrics: CarbonMetricsSummary;
   reportTier: ReportTier;
   selectedOptionId: AntiCheatOptionId | null;
+  customReason?: string;
   generatedAt: string | null;
   verifiedAt: string | null;
 }
@@ -31,6 +32,7 @@ export function PrintableCertificate({
   metrics,
   reportTier,
   selectedOptionId,
+  customReason = "",
   generatedAt,
   verifiedAt,
 }: PrintableCertificateProps) {
@@ -246,7 +248,9 @@ export function PrintableCertificate({
             </p>
           </div>
           <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">
-            {selectedOption?.description || "Awaiting SME owner explanation."}
+            {selectedOptionId === "option_d"
+              ? customReason.trim() || "Awaiting SME owner explanation."
+              : selectedOption?.description || "Awaiting SME owner explanation."}
           </p>
         </div>
 

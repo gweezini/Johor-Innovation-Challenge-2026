@@ -69,6 +69,7 @@ export function GreenLogDashboard() {
   const [selectedOptionId, setSelectedOptionId] = useState<AntiCheatOptionId | null>(
     "option_a"
   );
+  const [customReason, setCustomReason] = useState<string>("");
   const [manualOverrideConfirmed, setManualOverrideConfirmed] = useState<boolean>(false);
   const [reportId, setReportId] = useState<string>("GL-JSSEZ-2026-08");
   const [referralId, setReferralId] = useState<string>(DEMO_REFERRAL_ID);
@@ -111,11 +112,14 @@ export function GreenLogDashboard() {
   );
   const selectedOption = ANTI_CHEAT_OPTIONS.find((opt) => opt.id === selectedOptionId);
   const isGuardrailBlocked = selectedOptionId === "option_c";
+  const isOptionDMissingReason =
+    selectedOptionId === "option_d" && customReason.trim().length === 0;
   const hasAnyBill = Boolean((tnbBill && tnbBill.usage > 0) || (sajBill && sajBill.usage > 0));
   const canSignOff =
     hasAnyBill &&
     Boolean(selectedOption?.isValid) &&
     !isGuardrailBlocked &&
+    !isOptionDMissingReason &&
     (!metrics.hasValidationIssue || manualOverrideConfirmed);
 
   const activeNavId: NavViewId = expandedModule ?? "all";
@@ -190,6 +194,7 @@ export function GreenLogDashboard() {
     setBillTypeHint("AUTO");
     setReportTier("pending");
     setSelectedOptionId("option_a");
+    setCustomReason("");
     setManualOverrideConfirmed(false);
     setIsEditingBills(false);
     setReferralGenerated(false);
@@ -441,7 +446,21 @@ export function GreenLogDashboard() {
 
   const handleOptionSelect = (optionId: AntiCheatOptionId) => {
     setSelectedOptionId(optionId);
-    if (optionId === "option_c" && reportTier !== "pending") {
+    if (
+      (optionId === "option_c" ||
+        (optionId === "option_d" && customReason.trim().length === 0)) &&
+      reportTier !== "pending"
+    ) {
+      setReportTier("pending");
+      setGeneratedAt(null);
+      setVerifiedAt(null);
+      setStampAnimKey((k) => k + 1);
+    }
+  };
+
+  const handleCustomReasonChange = (value: string) => {
+    setCustomReason(value);
+    if (selectedOptionId === "option_d" && reportTier !== "pending") {
       setReportTier("pending");
       setGeneratedAt(null);
       setVerifiedAt(null);
@@ -482,35 +501,35 @@ export function GreenLogDashboard() {
     sub: string;
     dark?: boolean;
   }[] = [
-    {
-      id: "audit",
-      title: "Buyer Audit Simulator",
-      metric:
-        reportTier === "pending"
-          ? formatRM(CONTRACT_AT_RISK_RM)
-          : formatCarbon(metrics.totalTco2e),
-      sub: readiness.stampText,
-      dark: true,
-    },
-    {
-      id: "bills",
-      title: "Utility Bills & OCR",
-      metric: formatCarbon(metrics.totalTco2e),
-      sub: `${formatRM(metrics.monthlySpendRm)} / mo`,
-    },
-    {
-      id: "chart",
-      title: "Monthly Power Trend",
-      metric: metrics.consumptionAlert.badgeText,
-      sub: `${tnbBill ? tnbBill.usage.toLocaleString("en-MY") : 0} kWh`,
-    },
-    {
-      id: "incentives",
-      title: "Incentives & Sign-Off",
-      metric: recommendations[0]?.badgeText ?? "Review",
-      sub: isGuardrailBlocked ? "Guardrail Blocked" : "Tailored Actions",
-    },
-  ];
+      {
+        id: "audit",
+        title: "Buyer Audit Simulator",
+        metric:
+          reportTier === "pending"
+            ? formatRM(CONTRACT_AT_RISK_RM)
+            : formatCarbon(metrics.totalTco2e),
+        sub: readiness.stampText,
+        dark: true,
+      },
+      {
+        id: "bills",
+        title: "Utility Bills & OCR",
+        metric: formatCarbon(metrics.totalTco2e),
+        sub: `${formatRM(metrics.monthlySpendRm)} / mo`,
+      },
+      {
+        id: "chart",
+        title: "Monthly Power Trend",
+        metric: metrics.consumptionAlert.badgeText,
+        sub: `${tnbBill ? tnbBill.usage.toLocaleString("en-MY") : 0} kWh`,
+      },
+      {
+        id: "incentives",
+        title: "Incentives & Sign-Off",
+        metric: recommendations[0]?.badgeText ?? "Review",
+        sub: isGuardrailBlocked ? "Guardrail Blocked" : "Tailored Actions",
+      },
+    ];
 
   /* -------------------- MODULE RENDERERS -------------------- */
   const renderAuditModule = (isExpanded: boolean) => {
@@ -520,14 +539,14 @@ export function GreenLogDashboard() {
     const innerCardTheme = isLevel2
       ? "border-emerald-400/45 bg-gradient-to-br from-emerald-950/75 via-[#064E3B]/45 to-[#1B1B19]"
       : isLevel1
-      ? "border-amber-400/45 bg-gradient-to-br from-amber-950/60 via-[#1B1B19] to-[#1B1B19]"
-      : "border-red-500/40 bg-gradient-to-br from-red-950/60 via-[#1B1B19] to-[#1B1B19]";
+        ? "border-amber-400/45 bg-gradient-to-br from-amber-950/60 via-[#1B1B19] to-[#1B1B19]"
+        : "border-red-500/40 bg-gradient-to-br from-red-950/60 via-[#1B1B19] to-[#1B1B19]";
 
     const stamperInkColor = isLevel2
       ? "#10B981"
       : isLevel1
-      ? "#F59E0B"
-      : "#DC2626";
+        ? "#F59E0B"
+        : "#DC2626";
 
     return (
       <div
@@ -664,6 +683,15 @@ export function GreenLogDashboard() {
                 Annual Spend: {formatRM(metrics.annualUtilitySpendRm)}
               </span>
             </div>
+
+            {(isLevel1 || isLevel2) &&
+              selectedOptionId === "option_d" &&
+              customReason.trim().length > 0 && (
+                <div className="mt-2.5 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-white/85">
+                  <span className="font-semibold text-white">Option D Explanation: </span>
+                  <span className="text-white/80">{customReason.trim()}</span>
+                </div>
+              )}
           </div>
 
           {isExpanded && (
@@ -684,8 +712,8 @@ export function GreenLogDashboard() {
                   {isLevel2
                     ? `Simulated Level 2 Preview (${verifiedAt ?? "2026"})`
                     : isLevel1
-                    ? `Provisional Bill-Based (${generatedAt ?? "2026"})`
-                    : "Requires Operational Attestation"}
+                      ? `Provisional Bill-Based (${generatedAt ?? "2026"})`
+                      : "Requires Operational Attestation"}
                 </p>
               </div>
               <div className="flex items-center justify-end gap-2">
@@ -786,11 +814,10 @@ export function GreenLogDashboard() {
       {uploadNotice && (
         <div className="mt-2">
           <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
-              uploadNotice.tone === "amber"
+            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${uploadNotice.tone === "amber"
                 ? "border-amber-200 bg-amber-50/90 text-[#D97706]"
                 : "border-emerald-200 bg-emerald-50/90 text-[#059669]"
-            }`}
+              }`}
           >
             {uploadNotice.message}
           </span>
@@ -819,13 +846,12 @@ export function GreenLogDashboard() {
                 {tnbBill ? formatRM(tnbBill.totalRm) : "—"}
               </p>
               <p
-                className={`font-mono text-[10px] font-semibold tabular-nums ${
-                  tnbBill?.sourceMode === "fallback"
+                className={`font-mono text-[10px] font-semibold tabular-nums ${tnbBill?.sourceMode === "fallback"
                     ? "text-[#D97706]"
                     : metrics.tariffCheck.passed
-                    ? "text-[#059669]"
-                    : "text-[#D97706]"
-                }`}
+                      ? "text-[#059669]"
+                      : "text-[#D97706]"
+                  }`}
               >
                 {tnbBill
                   ? tnbBill.sourceMode === "fallback"
@@ -868,13 +894,12 @@ export function GreenLogDashboard() {
                 {sajBill ? formatRM(sajBill.totalRm) : "—"}
               </p>
               <p
-                className={`font-mono text-[10px] font-semibold tabular-nums ${
-                  sajBill?.sourceMode === "fallback"
+                className={`font-mono text-[10px] font-semibold tabular-nums ${sajBill?.sourceMode === "fallback"
                     ? "text-[#D97706]"
                     : metrics.sajTariffCheck.passed || !sajBill
-                    ? "text-[#1B1B19]/60"
-                    : "text-[#D97706]"
-                }`}
+                      ? "text-[#1B1B19]/60"
+                      : "text-[#D97706]"
+                  }`}
               >
                 {sajBill
                   ? sajBill.sourceMode === "fallback"
@@ -934,8 +959,8 @@ export function GreenLogDashboard() {
             {!metrics.tariffCheck.passed && metrics.tariffCheck.warningMessage
               ? metrics.tariffCheck.warningMessage
               : !metrics.sajTariffCheck.passed && metrics.sajTariffCheck.warningMessage
-              ? metrics.sajTariffCheck.warningMessage
-              : ""}
+                ? metrics.sajTariffCheck.warningMessage
+                : ""}
           </span>
         </div>
       )}
@@ -1114,38 +1139,34 @@ export function GreenLogDashboard() {
               <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
                 <p className="font-semibold text-[#1B1B19]">TNB Rate Check</p>
                 <p
-                  className={`mt-0.5 font-medium tabular-nums ${
-                    metrics.tariffCheck.passed ? "text-[#059669]" : "text-[#D97706]"
-                  }`}
+                  className={`mt-0.5 font-medium tabular-nums ${metrics.tariffCheck.passed ? "text-[#059669]" : "text-[#D97706]"
+                    }`}
                 >
                   {tnbBill
                     ? `${formatRM(tnbBill.totalRm)} ÷ ${tnbBill.usage.toLocaleString(
-                        "en-MY"
-                      )} kWh = RM ${(metrics.tariffCheck.rateRmPerKwh ?? 0).toFixed(2)}/kWh (${
-                        metrics.tariffCheck.passed
-                          ? "Normal Commercial Range ✓"
-                          : "Outside Normal Range ⚠"
-                      })`
+                      "en-MY"
+                    )} kWh = RM ${(metrics.tariffCheck.rateRmPerKwh ?? 0).toFixed(2)}/kWh (${metrics.tariffCheck.passed
+                      ? "Normal Commercial Range ✓"
+                      : "Outside Normal Range ⚠"
+                    })`
                     : "No TNB electricity bill loaded yet"}
                 </p>
               </div>
               <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
                 <p className="font-semibold text-[#1B1B19]">SAJ Water Check</p>
                 <p
-                  className={`mt-0.5 font-medium tabular-nums ${
-                    !sajBill
+                  className={`mt-0.5 font-medium tabular-nums ${!sajBill
                       ? "text-[#1B1B19]/60"
                       : metrics.sajTariffCheck.passed
-                      ? "text-[#059669]"
-                      : "text-[#D97706]"
-                  }`}
+                        ? "text-[#059669]"
+                        : "text-[#D97706]"
+                    }`}
                 >
                   {sajBill
                     ? `${sajBill.usage.toLocaleString("en-MY")} m³ (RM ${(
-                        metrics.sajTariffCheck.ratePerUnit ?? 0
-                      ).toFixed(2)}/m³ • ${
-                        metrics.sajTariffCheck.passed ? "Plausible ✓" : "Needs Review ⚠"
-                      })`
+                      metrics.sajTariffCheck.ratePerUnit ?? 0
+                    ).toFixed(2)}/m³ • ${metrics.sajTariffCheck.passed ? "Plausible ✓" : "Needs Review ⚠"
+                    })`
                     : "No SAJ water bill loaded yet"}
                 </p>
               </div>
@@ -1292,15 +1313,14 @@ export function GreenLogDashboard() {
               <span className="text-xs font-semibold text-[#1B1B19]">{rec.title}</span>
             </div>
             <span
-              className={`font-mono text-[11px] font-bold tabular-nums ${
-                rec.tone === "emerald"
+              className={`font-mono text-[11px] font-bold tabular-nums ${rec.tone === "emerald"
                   ? "text-[#059669]"
                   : rec.tone === "amber"
-                  ? "text-[#D97706]"
-                  : rec.tone === "copper"
-                  ? "rounded-full bg-[#B66D44]/15 px-2 py-0.5 text-[10px] text-[#B66D44]"
-                  : "text-slate-500"
-              }`}
+                    ? "text-[#D97706]"
+                    : rec.tone === "copper"
+                      ? "rounded-full bg-[#B66D44]/15 px-2 py-0.5 text-[10px] text-[#B66D44]"
+                      : "text-slate-500"
+                }`}
             >
               {rec.badgeText}
             </span>
@@ -1308,14 +1328,14 @@ export function GreenLogDashboard() {
         ))}
       </div>
 
-      {/* Anti-Cheat 3-Option Radio Pill Selector */}
+      {/* Anti-Cheat 4-Option Radio Pill Selector */}
       <div className="mt-3">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1B1B19]/60">
-          Operational Variance Review ({metrics.consumptionAlert.badgeText})
+          Explain the August change in electricity usage.
         </p>
 
         <div
-          className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-3"
+          className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
           role="radiogroup"
           aria-label="Power spike justification"
         >
@@ -1326,13 +1346,12 @@ export function GreenLogDashboard() {
             return (
               <label
                 key={opt.id}
-                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 transition ${
-                  isSelected
+                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 transition ${isSelected
                     ? isRedOpt
                       ? "border-[#DC2626] bg-red-50/90"
                       : "border-[#B66D44] bg-white shadow-xs"
                     : "border-transparent bg-white/60 hover:bg-white/90"
-                }`}
+                  }`}
               >
                 <input
                   type="radio"
@@ -1340,14 +1359,12 @@ export function GreenLogDashboard() {
                   value={opt.id}
                   checked={isSelected}
                   onChange={() => handleOptionSelect(opt.id)}
-                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                    isRedOpt ? "accent-[#DC2626]" : "accent-[#B66D44]"
-                  }`}
+                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${isRedOpt ? "accent-[#DC2626]" : "accent-[#B66D44]"
+                    }`}
                 />
                 <span
-                  className={`text-[11px] font-semibold leading-tight ${
-                    isSelected && isRedOpt ? "text-[#DC2626]" : "text-[#1B1B19]"
-                  }`}
+                  className={`text-[11px] font-semibold leading-tight ${isSelected && isRedOpt ? "text-[#DC2626]" : "text-[#1B1B19]"
+                    }`}
                 >
                   {opt.code}: {opt.title}
                 </span>
@@ -1356,12 +1373,34 @@ export function GreenLogDashboard() {
           })}
         </div>
 
+        {selectedOptionId === "option_d" && (
+          <div className="mt-2">
+            <input
+              type="text"
+              value={customReason}
+              onChange={(e) => handleCustomReasonChange(e.target.value)}
+              placeholder="Enter your reason for the August change in electricity usage..."
+              aria-label="Other reason explanation"
+              className="w-full rounded-xl border border-[#1B1B19]/15 bg-white px-3 py-2 text-xs text-[#1B1B19] placeholder:text-[#1B1B19]/40 focus:border-[#B66D44] focus:outline-none"
+            />
+          </div>
+        )}
+
+        {isOptionDMissingReason && (
+          <div
+            role="alert"
+            className="mt-2 rounded-xl border border-[#D97706]/35 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#D97706]"
+          >
+            Please enter a reason before generating the Level 1 report.
+          </div>
+        )}
+
         {isGuardrailBlocked && (
           <div
             role="alert"
             className="mt-2 rounded-xl border border-[#DC2626]/30 bg-red-50 px-3 py-1.5 text-[11px] font-semibold text-[#DC2626]"
           >
-            ⛔ Guardrail Blocked — Select Option A or B to unlock Level 1 report sign-off.
+            ⛔ Guardrail Blocked — Select Option A, B, or D to unlock Level 1 report sign-off.
           </div>
         )}
 
@@ -1387,13 +1426,12 @@ export function GreenLogDashboard() {
           type="button"
           onClick={handleGenerateLevel1}
           disabled={!canSignOff}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
-            !canSignOff
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${!canSignOff
               ? "cursor-not-allowed bg-black/10 text-black/35"
               : reportTier !== "pending"
-              ? "border border-[#D97706] bg-amber-50 text-[#D97706]"
-              : "bg-[#064E3B] text-white shadow-sm hover:bg-[#059669]"
-          }`}
+                ? "border border-[#D97706] bg-amber-50 text-[#D97706]"
+                : "bg-[#064E3B] text-white shadow-sm hover:bg-[#059669]"
+            }`}
         >
           <FileCheck2 className="h-3.5 w-3.5" />
           {reportTier === "pending" ? "Generate Level 1 Report" : "Level 1 Ready"}
@@ -1403,13 +1441,12 @@ export function GreenLogDashboard() {
           type="button"
           onClick={handleUpgradeLevel2}
           disabled={!canSignOff || reportTier === "pending" || reportTier === "level2"}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
-            reportTier === "level2"
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${reportTier === "level2"
               ? "border border-[#059669] bg-emerald-50 text-[#064E3B]"
               : !canSignOff || reportTier === "pending"
-              ? "cursor-not-allowed bg-black/5 text-black/30"
-              : "bg-[#1B1B19] text-white shadow-sm hover:bg-black"
-          }`}
+                ? "cursor-not-allowed bg-black/5 text-black/30"
+                : "bg-[#1B1B19] text-white shadow-sm hover:bg-black"
+            }`}
         >
           <Award className="h-3.5 w-3.5" />
           {reportTier === "level2" ? "Level 2 Preview Active" : "Preview Level 2"}
@@ -1433,6 +1470,24 @@ export function GreenLogDashboard() {
           A4 PDF
         </button>
       </div>
+
+      {reportTier === "level1" && (
+        <div
+          role="status"
+          className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2 text-xs font-semibold text-[#D97706]"
+        >
+          Preliminary report generated.
+        </div>
+      )}
+
+      {reportTier === "level2" && (
+        <div
+          role="status"
+          className="mt-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2 text-xs font-semibold text-[#064E3B]"
+        >
+          Third-party verification simulated.
+        </div>
+      )}
 
       {referralGenerated && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/90 px-3.5 py-2 text-xs">
@@ -1492,11 +1547,10 @@ export function GreenLogDashboard() {
                   Scope 2 Power &amp; Scope 3 Water
                 </span>
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 ${
-                    !metrics.hasValidationIssue
+                  className={`shrink-0 rounded-full px-2 py-0.5 ${!metrics.hasValidationIssue
                       ? "bg-white/50 text-[#059669]"
                       : "bg-amber-100/80 text-[#D97706]"
-                  }`}
+                    }`}
                 >
                   {!metrics.hasValidationIssue
                     ? "Math Cross-Check: Passed"
@@ -1537,9 +1591,8 @@ export function GreenLogDashboard() {
             </div>
           ) : (
             <div
-              className={`mt-4 space-y-4 transition-all duration-200 ${
-                closingModule ? "scale-95 opacity-0" : "scale-100 opacity-100"
-              }`}
+              className={`mt-4 space-y-4 transition-all duration-200 ${closingModule ? "scale-95 opacity-0" : "scale-100 opacity-100"
+                }`}
             >
               {/* Expanded Detail View */}
               <div>{renderExpandedModule(expandedModule)}</div>
@@ -1566,17 +1619,15 @@ export function GreenLogDashboard() {
                         key={thumb.id}
                         type="button"
                         onClick={() => handleExpandModule(thumb.id)}
-                        className={`group flex cursor-pointer items-center justify-between rounded-[20px] border p-4 text-left backdrop-blur-xl transition hover:-translate-y-0.5 ${
-                          thumb.dark
+                        className={`group flex cursor-pointer items-center justify-between rounded-[20px] border p-4 text-left backdrop-blur-xl transition hover:-translate-y-0.5 ${thumb.dark
                             ? "border-white/20 bg-[#1B1B19] text-white shadow-lg"
                             : "border-white/65 bg-white/50 text-[#1B1B19] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:bg-white/70"
-                        }`}
+                          }`}
                       >
                         <div>
                           <p
-                            className={`text-[11px] font-semibold ${
-                              thumb.dark ? "text-[#E7A471]" : "text-[#B66D44]"
-                            }`}
+                            className={`text-[11px] font-semibold ${thumb.dark ? "text-[#E7A471]" : "text-[#B66D44]"
+                              }`}
                           >
                             {thumb.title}
                           </p>
@@ -1584,17 +1635,15 @@ export function GreenLogDashboard() {
                             {thumb.metric}
                           </p>
                           <p
-                            className={`text-[11px] ${
-                              thumb.dark ? "text-white/60" : "text-[#1B1B19]/60"
-                            }`}
+                            className={`text-[11px] ${thumb.dark ? "text-white/60" : "text-[#1B1B19]/60"
+                              }`}
                           >
                             {thumb.sub}
                           </p>
                         </div>
                         <Maximize2
-                          className={`h-4 w-4 opacity-50 transition group-hover:opacity-100 ${
-                            thumb.dark ? "text-white" : "text-[#1B1B19]"
-                          }`}
+                          className={`h-4 w-4 opacity-50 transition group-hover:opacity-100 ${thumb.dark ? "text-white" : "text-[#1B1B19]"
+                            }`}
                         />
                       </button>
                     ))}
@@ -1621,6 +1670,7 @@ export function GreenLogDashboard() {
         metrics={metrics}
         reportTier={reportTier}
         selectedOptionId={selectedOptionId}
+        customReason={customReason}
         generatedAt={generatedAt}
         verifiedAt={verifiedAt}
       />

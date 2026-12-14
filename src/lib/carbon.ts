@@ -23,7 +23,7 @@ export const DEMO_REFERRAL_ID = "GL-JB-2026-8891";
 
 export type UtilityProvider = "TNB" | "SAJ";
 export type ReportTier = "pending" | "level1" | "level2";
-export type AntiCheatOptionId = "option_a" | "option_b" | "option_c";
+export type AntiCheatOptionId = "option_a" | "option_b" | "option_c" | "option_d";
 export type BillSourceMode = "sample" | "gemini" | "fallback" | "manual";
 
 export interface UtilityBillRecord {
@@ -96,7 +96,7 @@ export interface CarbonMetricsSummary {
 
 export interface AntiCheatOption {
   id: AntiCheatOptionId;
-  code: "Option A" | "Option B" | "Option C";
+  code: "Option A" | "Option B" | "Option C" | "Option D";
   title: string;
   description: string;
   isValid: boolean;
@@ -124,8 +124,15 @@ export const ANTI_CHEAT_OPTIONS: AntiCheatOption[] = [
     code: "Option C",
     title: "Unknown / No Mitigation Plan",
     description:
-    "Unable to substantiate abnormal electricity variance or commit to energy corrective action.",
+      "Unable to substantiate abnormal electricity variance or commit to energy corrective action.",
     isValid: false,
+  },
+  {
+    id: "option_d",
+    code: "Option D",
+    title: "Other reason (please specify)",
+    description: "Custom explanation provided by the enterprise.",
+    isValid: true,
   },
 ];
 
@@ -212,7 +219,7 @@ export function checkTnbTariff(
       ratePerUnit: null,
       effectiveConfidence: TARIFF_MISMATCH_CONFIDENCE,
       warningMessage:
-      "TNB Validation Warning: Missing or non-positive kWh/RM value. Confidence reduced to 45% for manual review.",
+        "TNB Validation Warning: Missing or non-positive kWh/RM value. Confidence reduced to 45% for manual review.",
     };
   }
 
@@ -232,11 +239,10 @@ export function checkTnbTariff(
       )}/kWh, outside reference SME heuristic (RM ${TARIFF_MIN_RM_PER_KWH.toFixed(
         2
       )
-    } – RM ${
-      TARIFF_MAX_RM_PER_KWH.toFixed(
-        2
-      )
-    } /kWh; ST RP4 Capacity/AFA charges can vary). Confidence dropped to 45 % for manual review.`,
+        } – RM ${TARIFF_MAX_RM_PER_KWH.toFixed(
+          2
+        )
+        } /kWh; ST RP4 Capacity/AFA charges can vary). Confidence dropped to 45 % for manual review.`,
     };
   }
 
@@ -277,14 +283,13 @@ export function checkSajTariff(
       rateRmPerKwh: null,
       ratePerUnit: ratePerM3,
       effectiveConfidence: TARIFF_MISMATCH_CONFIDENCE,
-      warningMessage: `SAJ Amount Warning: Implied water rate is RM ${
-      ratePerM3.toFixed(
+      warningMessage: `SAJ Amount Warning: Implied water rate is RM ${ratePerM3.toFixed(
         2
       )
-    }/m3, outside typical commercial water plausibility band (RM ${SAJ_MIN_RM_PER_M3.toFixed(
-    2
-      )
-  } – RM ${ SAJ_MAX_RM_PER_M3.toFixed(2) }/m3). Verify m3 and RM values.`,
+        }/m3, outside typical commercial water plausibility band (RM ${SAJ_MIN_RM_PER_M3.toFixed(
+          2
+        )
+        } – RM ${SAJ_MAX_RM_PER_M3.toFixed(2)}/m3). Verify m3 and RM values.`,
     };
   }
 
@@ -309,8 +314,8 @@ export function applyTariffGuardrail(bill: UtilityBillRecord): UtilityBillRecord
     bill.sourceMode === "fallback"
       ? 0
       : missingFields.length > 0 || invalidBillingPeriod
-      ? Math.min(check.effectiveConfidence, TARIFF_MISMATCH_CONFIDENCE)
-      : check.effectiveConfidence;
+        ? Math.min(check.effectiveConfidence, TARIFF_MISMATCH_CONFIDENCE)
+        : check.effectiveConfidence;
 
   return {
     ...bill,
@@ -341,10 +346,10 @@ export function computeConsumptionAlert(
     variancePct = Math.round(
       ((tnb.usage - SAMPLE_BASELINE_JULY_KWH) / SAMPLE_BASELINE_JULY_KWH) * 100
     );
-    comparisonSource = `July baseline(${ SAMPLE_BASELINE_JULY_KWH.toLocaleString("en-MY") } kWh)`;
+    comparisonSource = `July baseline(${SAMPLE_BASELINE_JULY_KWH.toLocaleString("en-MY")} kWh)`;
   } else if (previousTnbKwh !== null && Number.isFinite(previousTnbKwh) && previousTnbKwh > 0) {
     variancePct = Math.round(((tnb.usage - previousTnbKwh) / previousTnbKwh) * 100);
-    comparisonSource = `previous session bill(${ previousTnbKwh.toLocaleString("en-MY") } kWh)`;
+    comparisonSource = `previous session bill(${previousTnbKwh.toLocaleString("en-MY")} kWh)`;
   } else if (typeof tnb.spikePct === "number" && Number.isFinite(tnb.spikePct)) {
     variancePct = Math.round(tnb.spikePct);
     comparisonSource = "extracted bill comparison";
@@ -366,8 +371,8 @@ export function computeConsumptionAlert(
       hasComparisonData: true,
       variancePct,
       alertType: "increase",
-      badgeText: `+ ${ variancePct }% Spike`,
-      summaryText: `Electricity increased by + ${ variancePct }% compared to ${ comparisonSource }. Document operational reason below.`,
+      badgeText: `+ ${variancePct}% Spike`,
+      summaryText: `Electricity increased by + ${variancePct}% compared to ${comparisonSource}. Document operational reason below.`,
     };
   }
 
@@ -376,8 +381,8 @@ export function computeConsumptionAlert(
       hasComparisonData: true,
       variancePct,
       alertType: "decrease",
-      badgeText: `${ variancePct }% Drop`,
-      summaryText: `Electricity decreased by ${ variancePct }% compared to ${ comparisonSource }. Verify meter reading or partial - month shift.`,
+      badgeText: `${variancePct}% Drop`,
+      summaryText: `Electricity decreased by ${variancePct}% compared to ${comparisonSource}. Verify meter reading or partial - month shift.`,
     };
   }
 
@@ -385,8 +390,8 @@ export function computeConsumptionAlert(
     hasComparisonData: true,
     variancePct,
     alertType: "normal",
-    badgeText: `${ variancePct >= 0 ? `+${variancePct}` : variancePct }% Normal`,
-    summaryText: `Electricity variance(${ variancePct >= 0 ? `+${variancePct}` : variancePct}%) is within normal ±15 % range vs.${ comparisonSource }.`,
+    badgeText: `${variancePct >= 0 ? `+${variancePct}` : variancePct}% Normal`,
+    summaryText: `Electricity variance(${variancePct >= 0 ? `+${variancePct}` : variancePct}%) is within normal ±15 % range vs.${comparisonSource}.`,
   };
 }
 
@@ -411,24 +416,24 @@ export function calculateCarbonMetrics(
   const tariffCheck = tnb
     ? checkTnbTariff(tnb.totalRm, tnb.usage, tnb.rawConfidence)
     : {
-        applicable: false,
-        passed: false,
-        rateRmPerKwh: null,
-        ratePerUnit: null,
-        effectiveConfidence: 0,
-        warningMessage: null,
-      };
+      applicable: false,
+      passed: false,
+      rateRmPerKwh: null,
+      ratePerUnit: null,
+      effectiveConfidence: 0,
+      warningMessage: null,
+    };
 
   const sajTariffCheck = saj
     ? checkSajTariff(saj.totalRm, saj.usage, saj.rawConfidence)
     : {
-        applicable: false,
-        passed: false,
-        rateRmPerKwh: null,
-        ratePerUnit: null,
-        effectiveConfidence: 0,
-        warningMessage: null,
-      };
+      applicable: false,
+      passed: false,
+      rateRmPerKwh: null,
+      ratePerUnit: null,
+      effectiveConfidence: 0,
+      warningMessage: null,
+    };
 
   const tnbVal = validateBillFields(tnb);
   const sajVal = validateBillFields(saj);
@@ -499,64 +504,64 @@ export function generateDynamicRecommendations(
   const item1: DynamicRecommendation =
     tnbKwh >= 15_000
       ? {
+        code: "01",
+        title:
+          tnbKwh > 150_000
+            ? "SEDA SELCO Solar (High Daytime Load)"
+            : "SEDA Solar ATAP / SELCO Plan",
+        badgeText:
+          annualTnbRm > 0
+            ? `Est.${formatRM(estSolarMin)}–${formatRM(estSolarMax)}/yr`
+            : "Site Survey Req.",
+        tone: "emerald",
+      }
+      : tnbKwh > 0
+        ? {
           code: "01",
-          title:
-            tnbKwh > 150_000
-              ? "SEDA SELCO Solar (High Daytime Load)"
-              : "SEDA Solar ATAP / SELCO Plan",
+          title: "LED, VSD & Peak Demand Efficiency Audit",
           badgeText:
             annualTnbRm > 0
-              ? `Est.${ formatRM(estSolarMin) }–${ formatRM(estSolarMax) }/yr`
-              : "Site Survey Req.",
-  tone: "emerald",
+              ? `Est. ${formatRM(Math.round(annualTnbRm * 0.12))}/yr`
+              : "Est. 10–15%",
+          tone: "emerald",
         }
-      : tnbKwh > 0
-  ? {
-    code: "01",
-    title: "LED, VSD & Peak Demand Efficiency Audit",
-    badgeText:
-      annualTnbRm > 0
-        ? `Est. ${formatRM(Math.round(annualTnbRm * 0.12))}/yr`
-        : "Est. 10–15%",
-    tone: "emerald",
-  }
-  : {
-    code: "01",
-    title: "Add TNB Electricity Bill for Scope 2 Plan",
-    badgeText: "Pending TNB",
-    tone: "slate",
-  };
+        : {
+          code: "01",
+          title: "Add TNB Electricity Bill for Scope 2 Plan",
+          badgeText: "Pending TNB",
+          tone: "slate",
+        };
 
-const item2: DynamicRecommendation =
-  sajM3 >= 1_000
-    ? {
-      code: "02",
-      title: "High Water Use: Sub-Metering & Leak Check",
-      badgeText: "Est. 10–20% m3",
-      tone: "amber",
-    }
-    : metrics.consumptionAlert.alertType === "increase"
+  const item2: DynamicRecommendation =
+    sajM3 >= 1_000
       ? {
         code: "02",
-        title: "Peak Load & Compressor Recalibration",
-        badgeText: `${metrics.consumptionAlert.badgeText} Trigger`,
+        title: "High Water Use: Sub-Metering & Leak Check",
+        badgeText: "Est. 10–20% m3",
         tone: "amber",
       }
-      : {
-        code: "02",
-        title: "SME Corp PKSlestari ESG Assessment",
-        badgeText: "Financing / Guide",
-        tone: "emerald",
-      };
+      : metrics.consumptionAlert.alertType === "increase"
+        ? {
+          code: "02",
+          title: "Peak Load & Compressor Recalibration",
+          badgeText: `${metrics.consumptionAlert.badgeText} Trigger`,
+          tone: "amber",
+        }
+        : {
+          code: "02",
+          title: "SME Corp PKSlestari ESG Assessment",
+          badgeText: "Financing / Guide",
+          tone: "emerald",
+        };
 
-const item3: DynamicRecommendation = {
-  code: "03",
-  title: "MGTC GITA Asset & GTFS 5.0 Financing",
-  badgeText: tnbKwh >= 15_000 ? "Eligibility Req." : "Check Criteria",
-  tone: "copper",
-};
+  const item3: DynamicRecommendation = {
+    code: "03",
+    title: "MGTC GITA Asset & GTFS 5.0 Financing",
+    badgeText: tnbKwh >= 15_000 ? "Eligibility Req." : "Check Criteria",
+    tone: "copper",
+  };
 
-return [item1, item2, item3];
+  return [item1, item2, item3];
 }
 
 export function evaluateBuyerReadiness(

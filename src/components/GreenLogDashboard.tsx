@@ -53,10 +53,10 @@ type NavViewId = "all" | ModuleId;
 
 const NAV_ITEMS: NavTabItem<NavViewId>[] = [
   { id: "all", label: "Overview" },
-  { id: "audit", label: "Buyer Audit" },
   { id: "bills", label: "Bills & OCR" },
   { id: "chart", label: "Energy Trend" },
   { id: "incentives", label: "Incentives" },
+  { id: "audit", label: "Buyer Audit" },
 ];
 
 export function GreenLogDashboard() {
@@ -501,35 +501,32 @@ export function GreenLogDashboard() {
     sub: string;
     dark?: boolean;
   }[] = [
-      {
-        id: "audit",
-        title: "Buyer Audit Simulator",
-        metric:
-          reportTier === "pending"
-            ? formatRM(CONTRACT_AT_RISK_RM)
-            : formatCarbon(metrics.totalTco2e),
-        sub: readiness.stampText,
-        dark: true,
-      },
-      {
-        id: "bills",
-        title: "Utility Bills & OCR",
-        metric: formatCarbon(metrics.totalTco2e),
-        sub: `${formatRM(metrics.monthlySpendRm)} / mo`,
-      },
-      {
-        id: "chart",
-        title: "Monthly Power Trend",
-        metric: metrics.consumptionAlert.badgeText,
-        sub: `${tnbBill ? tnbBill.usage.toLocaleString("en-MY") : 0} kWh`,
-      },
-      {
-        id: "incentives",
-        title: "Incentives & Sign-Off",
-        metric: recommendations[0]?.badgeText ?? "Review",
-        sub: isGuardrailBlocked ? "Guardrail Blocked" : "Tailored Actions",
-      },
-    ];
+    {
+      id: "bills",
+      title: "01 • Bills & OCR",
+      metric: formatCarbon(metrics.totalTco2e),
+      sub: `${formatRM(metrics.monthlySpendRm)} / mo`,
+    },
+    {
+      id: "chart",
+      title: "02 • Energy Trend",
+      metric: metrics.consumptionAlert.badgeText,
+      sub: `${tnbBill ? tnbBill.usage.toLocaleString("en-MY") : 0} kWh`,
+    },
+    {
+      id: "incentives",
+      title: "03 • Incentives & Sign-Off",
+      metric: recommendations[0]?.badgeText ?? "Review",
+      sub: isGuardrailBlocked ? "Guardrail Blocked" : "Tailored Actions",
+    },
+    {
+      id: "audit",
+      title: "04 • Buyer Audit",
+      metric: hasAnyBill ? formatCarbon(metrics.totalTco2e) : "No Data",
+      sub: readiness.stampText,
+      dark: true,
+    },
+  ];
 
   /* -------------------- MODULE RENDERERS -------------------- */
   const renderAuditModule = (isExpanded: boolean) => {
@@ -548,16 +545,50 @@ export function GreenLogDashboard() {
         ? "#F59E0B"
         : "#DC2626";
 
+    const tierClarityMessage = isLevel2
+      ? "Level 2 Preview (Simulated Only) — UI demonstration of post-audit state; real third-party ISO 14064-3 verification is not completed."
+      : isLevel1
+        ? "Level 1 Issued — Preliminary bill-based carbon disclosure (not independently verified)."
+        : !hasAnyBill
+          ? "No Bill Data — Load the Pasir Gudang sample or upload TNB/SAJ bills in Step 1 to calculate emissions."
+          : isGuardrailBlocked
+            ? "Blocked — Operational justification (Option A, B, or D) is required in Step 3 before Level 1 sign-off."
+            : isOptionDMissingReason
+              ? "Reason Required — Enter an explanation for Option D in Step 3 before generating Level 1."
+              : metrics.hasValidationIssue && !manualOverrideConfirmed
+                ? "Review Required — Resolve or confirm validation warning in Step 3 before generating Level 1."
+                : "Level 1 Not Yet Generated — Complete sign-off in Step 3 to issue preliminary bill-based disclosure.";
+
+    const justificationBadge = isGuardrailBlocked
+      ? {
+          label: "Required (Option C Blocked)",
+          className: "text-red-300",
+        }
+      : isOptionDMissingReason
+        ? {
+            label: "Pending Option D Reason",
+            className: "text-amber-300",
+          }
+        : metrics.hasValidationIssue && !manualOverrideConfirmed
+          ? {
+              label: "Pending Warning Review",
+              className: "text-amber-300",
+            }
+          : {
+              label: `Attested (${selectedOption?.code ?? "Option A"})`,
+              className: "text-emerald-300",
+            };
+
     return (
       <div
         key={`audit-impact-${stampAnimKey}`}
-        className="relative animate-card-impact"
+        className="relative h-full animate-card-impact"
       >
         {/* Physical Rubber Stamper Graphic flying in & slamming onto the card */}
         <div
           key={`stamper-handle-${stampAnimKey}`}
           aria-hidden="true"
-          className="animate-stamper-handle pointer-events-none absolute top-11 right-10 z-30 opacity-0 drop-shadow-[0_18px_22px_rgba(0,0,0,0.45)]"
+          className="animate-stamper-handle pointer-events-none absolute top-9 right-5 z-30 opacity-0 drop-shadow-[0_18px_22px_rgba(0,0,0,0.45)] sm:top-10 sm:right-8"
         >
           <svg
             width="86"
@@ -595,139 +626,207 @@ export function GreenLogDashboard() {
         <LiquidGlassCard
           variant="dark"
           onClick={(e) => handleCardSurfaceClick(e, "audit")}
-          className={`p-4 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+          className={`h-full p-4 sm:p-5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B66D44]/50 bg-[#B66D44]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#E7A471]">
-                SGX Scope 3 Buyer Audit
-              </span>
-              <h2 className="mt-1 text-base font-bold tracking-tight text-white">
-                {tnbBill?.accountHolder ||
-                  sajBill?.accountHolder ||
-                  "No SME Facility Loaded"}
-              </h2>
-              <p className="text-[11px] text-white/55">
-                {tnbBill?.billingPeriod || sajBill?.billingPeriod || "No Billing Cycle"} • Johor,
-                Malaysia
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() =>
-                isExpanded ? handleCloseModule() : handleExpandModule("audit")
-              }
-              aria-label={isExpanded ? "Close detail view" : "Expand Buyer Audit"}
-              className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
-            >
-              {isExpanded ? <X className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            </button>
-          </div>
-
-          {/* Single Unified Dynamic Audit Status View */}
-          <div
-            className={`mt-3 rounded-2xl border p-4 transition-all duration-500 ${innerCardTheme}`}
-          >
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex h-full flex-col gap-3.5">
+            <div className="flex items-start justify-between gap-3">
               <div>
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
-                  {readiness.statusLabel}
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B66D44]/50 bg-[#B66D44]/20 px-2.5 py-0.5 text-[11px] font-semibold text-[#E7A471]">
+                  Step 04 • SGX Scope 3 Buyer Audit
                 </span>
-
-                {isLevel2 ? (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-emerald-300">
-                    {readiness.headlineText}
-                  </p>
-                ) : isLevel1 ? (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-amber-300">
-                    {readiness.headlineText}
-                  </p>
-                ) : (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-white">
-                    {readiness.headlineText}
-                  </p>
-                )}
+                <h2 className="mt-1.5 text-base font-bold tracking-tight text-white">
+                  {tnbBill?.accountHolder ||
+                    sajBill?.accountHolder ||
+                    "No SME Facility Loaded"}
+                </h2>
+                <p className="text-xs text-white/60">
+                  {tnbBill?.billingPeriod || sajBill?.billingPeriod || "No Billing Cycle"} • Johor,
+                  Malaysia
+                </p>
               </div>
 
-              {/* Imprinted Rubber Ink Stamp */}
-              <div className="shrink-0">
-                {isLevel2 ? (
-                  <span
-                    key={`ink-l2-${stampAnimKey}`}
-                    className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-[#10B981] bg-[#059669]/25 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300 shadow-xs"
-                  >
-                    {readiness.stampText}
-                  </span>
-                ) : isLevel1 ? (
-                  <span
-                    key={`ink-l1-${stampAnimKey}`}
-                    className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-dashed border-[#F59E0B] bg-[#D97706]/25 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#FCD34D] shadow-xs"
-                  >
-                    {readiness.stampText}
-                  </span>
-                ) : (
-                  <span
-                    key={`ink-rej-${stampAnimKey}`}
-                    className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-dashed border-[#DC2626] bg-[#DC2626]/20 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-[#FCA5A5] shadow-xs"
-                  >
-                    {readiness.stampText}
-                  </span>
-                )}
-              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  isExpanded ? handleCloseModule() : handleExpandModule("audit")
+                }
+                aria-label={isExpanded ? "Close detail view" : "Expand Buyer Audit"}
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
+              >
+                {isExpanded ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              </button>
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/75">
-              <span>{readiness.reasonText}</span>
-              <span className="font-mono font-semibold tabular-nums text-white/90">
-                Annual Spend: {formatRM(metrics.annualUtilitySpendRm)}
-              </span>
-            </div>
+            {/* Primary Status & Footprint Hero Panel */}
+            <div
+              className={`rounded-2xl border p-4 transition-all duration-500 ${innerCardTheme}`}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/65">
+                    {readiness.statusLabel}
+                  </span>
 
-            {(isLevel1 || isLevel2) &&
-              selectedOptionId === "option_d" &&
-              customReason.trim().length > 0 && (
-                <div className="mt-2.5 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-white/85">
-                  <span className="font-semibold text-white">Option D Explanation: </span>
-                  <span className="text-white/80">{customReason.trim()}</span>
+                  <p
+                    className={`mt-1 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums ${
+                      isLevel2
+                        ? "text-emerald-300"
+                        : isLevel1
+                          ? "text-amber-300"
+                          : "text-white"
+                    }`}
+                  >
+                    {hasAnyBill ? formatCarbon(metrics.totalTco2e) : "No Utility Data"}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-white/65">
+                    Total Calculated Footprint (Scope 2 Power + Scope 3 Water)
+                  </p>
                 </div>
-              )}
-          </div>
 
-          {isExpanded && (
-            <div className="mt-4 grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-xs text-white/80 sm:grid-cols-3">
-              <div>
-                <p className="text-[10px] uppercase tracking-wider text-white/45">
-                  Total Disclosed Footprint
-                </p>
-                <p className="mt-1 font-mono text-lg font-bold tabular-nums text-white">
-                  {formatCarbon(metrics.totalTco2e)}
-                </p>
+                {/* Imprinted Rubber Ink Stamp */}
+                <div className="shrink-0 pt-1">
+                  {isLevel2 ? (
+                    <span
+                      key={`ink-l2-${stampAnimKey}`}
+                      className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-[#10B981] bg-[#059669]/25 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300 shadow-xs"
+                    >
+                      {readiness.stampText}
+                    </span>
+                  ) : isLevel1 ? (
+                    <span
+                      key={`ink-l1-${stampAnimKey}`}
+                      className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-dashed border-[#F59E0B] bg-[#D97706]/25 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#FCD34D] shadow-xs"
+                    >
+                      {readiness.stampText}
+                    </span>
+                  ) : (
+                    <span
+                      key={`ink-rej-${stampAnimKey}`}
+                      className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-dashed border-[#DC2626] bg-[#DC2626]/20 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-[#FCA5A5] shadow-xs"
+                    >
+                      {readiness.stampText}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div>
-                <p className="text-[10px] uppercase tracking-wider text-white/45">
-                  Audit Readiness
+
+              <div className="mt-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] leading-relaxed text-white/85">
+                {tierClarityMessage}
+              </div>
+
+              {(isLevel1 || isLevel2) &&
+                selectedOptionId === "option_d" &&
+                customReason.trim().length > 0 && (
+                  <div className="mt-2.5 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-white/85">
+                    <span className="font-semibold text-white">Option D Explanation: </span>
+                    <span className="text-white/80">{customReason.trim()}</span>
+                  </div>
+                )}
+            </div>
+
+            {/* Structured Readiness & Illustrative Scenario Grid */}
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                  Report Status
                 </p>
-                <p className="mt-1 font-semibold text-[#E7A471]">
+                <p className="mt-1 text-xs font-bold text-white">
                   {isLevel2
-                    ? `Simulated Level 2 Preview (${verifiedAt ?? "2026"})`
+                    ? "Level 2 Preview (Simulated)"
                     : isLevel1
-                      ? `Provisional Bill-Based (${generatedAt ?? "2026"})`
-                      : "Requires Operational Attestation"}
+                      ? "Level 1 Issued (Bill-Based)"
+                      : "Pending Level 1"}
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/60">
+                  {isLevel2
+                    ? `Previewed: ${verifiedAt ?? "Demo"}`
+                    : isLevel1
+                      ? `Issued: ${generatedAt ?? "Active session"}`
+                      : "Awaiting owner sign-off"}
                 </p>
               </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={handlePrintPdf}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-[#B66D44] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#c87b50]"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  Print A4 Certificate
-                </button>
+
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                  Operational Justification
+                </p>
+                <p className={`mt-1 text-xs font-bold ${justificationBadge.className}`}>
+                  {justificationBadge.label}
+                </p>
+                <p className="mt-0.5 text-[11px] text-white/60">
+                  Variance Alert: {metrics.consumptionAlert.badgeText}
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                  Annualized Utility Spend
+                </p>
+                <p className="mt-1 font-mono text-xs font-bold tabular-nums text-white">
+                  {formatRM(metrics.annualUtilitySpendRm)}/yr
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-white/60">
+                  Monthly: {formatRM(metrics.monthlySpendRm)} (12× cycle)
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-[#B66D44]/30 bg-[#B66D44]/10 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-1.5">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-[#E7A471]">
+                    Tender Exposure
+                  </p>
+                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/80">
+                    Illustrative Demo
+                  </span>
+                </div>
+                <p className="mt-1 font-mono text-xs font-bold tabular-nums text-white">
+                  {formatRM(CONTRACT_AT_RISK_RM)}
+                </p>
+                <p className="mt-0.5 text-[10px] leading-snug text-white/65">
+                  Simulated buyer scenario — not confirmed contract revenue
+                </p>
               </div>
             </div>
-          )}
+
+            <div className="mt-auto rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs leading-relaxed text-white/75">
+              {readiness.reasonText}
+            </div>
+
+            {isExpanded && (
+              <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-xs text-white/80 sm:grid-cols-3">
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-white/45">
+                    Active Report ID
+                  </p>
+                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white">
+                    {reportTier === "pending" ? "Pending Sign-Off" : reportId}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] uppercase tracking-wider text-white/45">
+                    Verification Scope
+                  </p>
+                  <p className="mt-1 font-semibold text-[#E7A471]">
+                    {isLevel2
+                      ? "Simulated UI Preview Only (Not Accredited)"
+                      : isLevel1
+                        ? "Preliminary Bill-Based (Not Independently Verified)"
+                        : "Requires Operational Attestation"}
+                  </p>
+                </div>
+                <div className="flex items-center justify-start sm:justify-end">
+                  <button
+                    type="button"
+                    onClick={handlePrintPdf}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-[#B66D44] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#c87b50]"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Print A4 Certificate
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
         </LiquidGlassCard>
       </div>
     );
@@ -737,458 +836,460 @@ export function GreenLogDashboard() {
     <LiquidGlassCard
       variant="glass"
       onClick={(e) => handleCardSurfaceClick(e, "bills")}
-      className={`p-4 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+      className={`h-full p-4 sm:p-5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B66D44]">
-            Phase 1 Utilities • OCR
-          </span>
-          <h2 className="text-sm font-bold text-[#1B1B19]">
-            Extracted Bills &amp; Carbon
-          </h2>
+      <div className="flex h-full flex-col">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B66D44]">
+              Step 01 • Phase 1 Utilities • OCR
+            </span>
+            <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#1B1B19]">
+              Extracted Bills &amp; Carbon
+            </h2>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="rounded-full border border-white/80 bg-white/65 px-2.5 py-0.5 font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
+              {formatCarbon(metrics.totalTco2e)}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                isExpanded ? handleCloseModule() : handleExpandModule("bills")
+              }
+              aria-label={isExpanded ? "Close detail view" : "Expand Bills & OCR"}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/60 text-[#1B1B19]/75 transition hover:bg-white/90"
+            >
+              {isExpanded ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
-            {formatCarbon(metrics.totalTco2e)}
-          </span>
+        {/* One-Click Demo Sample + Upload */}
+        <div className="mt-3.5 flex flex-col gap-2 sm:flex-row">
           <button
             type="button"
-            onClick={() =>
-              isExpanded ? handleCloseModule() : handleExpandModule("bills")
-            }
-            aria-label={isExpanded ? "Close detail view" : "Expand Bills & OCR"}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/70 bg-white/55 text-[#1B1B19]/75 transition hover:bg-white/85"
+            onClick={handleLoadSample}
+            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#059669]"
           >
-            {isExpanded ? <X className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>Load Pasir Gudang Sample</span>
           </button>
-        </div>
-      </div>
 
-      {/* One-Click Demo Sample + Upload */}
-      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-        <button
-          type="button"
-          onClick={handleLoadSample}
-          className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-3 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#059669]"
-        >
-          <Sparkles className="h-3.5 w-3.5" />
-          <span>Load Pasir Gudang Sample</span>
-        </button>
-
-        <label
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => {
-            e.preventDefault();
-            const dropped = e.dataTransfer.files?.[0];
-            if (dropped) void handleFileUpload(dropped);
-          }}
-          className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/80 bg-white/60 px-3 py-2 text-xs font-semibold text-[#1B1B19] transition hover:bg-white/85"
-        >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            className="hidden"
-            onChange={(e) => {
-              const file = e.target.files?.[0];
-              if (file) void handleFileUpload(file);
-              e.target.value = "";
+          <label
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const dropped = e.dataTransfer.files?.[0];
+              if (dropped) void handleFileUpload(dropped);
             }}
-          />
-          {isParsing ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B66D44]" />
-              <span>Parsing...</span>
-            </>
-          ) : (
-            <>
-              <Upload className="h-3.5 w-3.5 text-[#1B1B19]/70" />
-              <span>Upload JPG/PNG</span>
-            </>
-          )}
-        </label>
-      </div>
-
-      {uploadNotice && (
-        <div className="mt-2">
-          <span
-            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${uploadNotice.tone === "amber"
-                ? "border-amber-200 bg-amber-50/90 text-[#D97706]"
-                : "border-emerald-200 bg-emerald-50/90 text-[#059669]"
-              }`}
+            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/80 bg-white/65 px-3.5 py-2 text-xs font-semibold text-[#1B1B19] transition hover:bg-white/90"
           >
-            {uploadNotice.message}
-          </span>
-        </div>
-      )}
-
-      {/* Divider-free Table Rows separated strictly by whitespace */}
-      <div className="mt-3 space-y-2">
-        <div className="flex items-center justify-between py-0.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70 text-[#B66D44]">
-              <Zap className="h-3.5 w-3.5" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-[#1B1B19]">TNB Electricity (Scope 2)</p>
-              <p className="font-mono text-[11px] tabular-nums text-[#1B1B19]/60">
-                {tnbBill ? `${tnbBill.usage.toLocaleString("en-MY")} kWh` : "—"} •{" "}
-                {formatCarbon(metrics.scope2PowerTco2e)}
-                {tnbBill?.fileName ? ` • ${tnbBill.fileName}` : ""}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 text-right">
-            <div>
-              <p className="font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
-                {tnbBill ? formatRM(tnbBill.totalRm) : "—"}
-              </p>
-              <p
-                className={`font-mono text-[10px] font-semibold tabular-nums ${tnbBill?.sourceMode === "fallback"
-                    ? "text-[#D97706]"
-                    : metrics.tariffCheck.passed
-                      ? "text-[#059669]"
-                      : "text-[#D97706]"
-                  }`}
-              >
-                {tnbBill
-                  ? tnbBill.sourceMode === "fallback"
-                    ? "Demo Fallback"
-                    : `${tnbBill.effectiveConfidence}% Conf.`
-                  : "—"}
-              </p>
-            </div>
-            {tnbBill && (
-              <button
-                type="button"
-                onClick={() => handleRemoveBill("TNB")}
-                aria-label="Remove TNB bill"
-                title="Remove TNB bill"
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-white/70 text-[#1B1B19]/60 transition hover:bg-red-50 hover:text-[#DC2626]"
-              >
-                <X className="h-3 w-3" />
-              </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) void handleFileUpload(file);
+                e.target.value = "";
+              }}
+            />
+            {isParsing ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#B66D44]" />
+                <span>Parsing...</span>
+              </>
+            ) : (
+              <>
+                <Upload className="h-3.5 w-3.5 text-[#1B1B19]/70" />
+                <span>Upload JPG/PNG</span>
+              </>
             )}
-          </div>
+          </label>
         </div>
 
-        <div className="flex items-center justify-between py-0.5">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/70 text-[#1B1B19]/70">
-              <Droplets className="h-3.5 w-3.5" />
-            </span>
-            <div>
-              <p className="text-xs font-bold text-[#1B1B19]">Ranhill SAJ Water (Scope 3)</p>
-              <p className="font-mono text-[11px] tabular-nums text-[#1B1B19]/60">
-                {sajBill ? `${sajBill.usage.toLocaleString("en-MY")} m3` : "—"} •{" "}
-                {formatCarbon(metrics.scope3WaterTco2e)}
-                {sajBill?.fileName ? ` • ${sajBill.fileName}` : ""}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 text-right">
-            <div>
-              <p className="font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
-                {sajBill ? formatRM(sajBill.totalRm) : "—"}
-              </p>
-              <p
-                className={`font-mono text-[10px] font-semibold tabular-nums ${sajBill?.sourceMode === "fallback"
-                    ? "text-[#D97706]"
-                    : metrics.sajTariffCheck.passed || !sajBill
-                      ? "text-[#1B1B19]/60"
-                      : "text-[#D97706]"
-                  }`}
-              >
-                {sajBill
-                  ? sajBill.sourceMode === "fallback"
-                    ? "Demo Fallback"
-                    : `${sajBill.effectiveConfidence}% Conf.`
-                  : "—"}
-              </p>
-            </div>
-            {sajBill && (
-              <button
-                type="button"
-                onClick={() => handleRemoveBill("SAJ")}
-                aria-label="Remove SAJ bill"
-                title="Remove SAJ bill"
-                className="flex h-5 w-5 items-center justify-center rounded-full bg-white/70 text-[#1B1B19]/60 transition hover:bg-red-50 hover:text-[#DC2626]"
-              >
-                <X className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {!isExpanded && (
-          <div className="flex items-center justify-between py-0.5">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                <Fuel className="h-3.5 w-3.5" />
-              </span>
-              <p className="text-xs font-medium text-slate-400">
-                Commercial Diesel &amp; Fleet (Scope 1)
-              </p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-              Upcoming · v2.0
+        {uploadNotice && (
+          <div className="mt-2.5">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${uploadNotice.tone === "amber"
+                  ? "border-amber-200 bg-amber-50/90 text-[#D97706]"
+                  : "border-emerald-200 bg-emerald-50/90 text-[#059669]"
+                }`}
+            >
+              {uploadNotice.message}
             </span>
           </div>
         )}
 
-        <div className="flex items-center justify-between pt-1 text-xs">
-          <span className="text-[#1B1B19]/65">Annualized Utility Spend</span>
-          <span className="font-mono font-bold tabular-nums text-[#1B1B19]">
-            {formatRM(metrics.annualUtilitySpendRm)}/yr
-          </span>
-        </div>
-      </div>
-
-      {metrics.hasValidationIssue && (
-        <div className="mt-2 flex items-start gap-2 rounded-xl border border-[#D97706]/35 bg-amber-50/85 p-2 text-[10px] font-medium text-[#D97706]">
-          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>
-            {metrics.missingFields.length > 0
-              ? `Missing required fields: ${metrics.missingFields.join(", ")}. `
-              : ""}
-            {metrics.invalidPeriodBills.length > 0
-              ? `Check billing period on ${metrics.invalidPeriodBills.join(" & ")}. `
-              : ""}
-            {!metrics.tariffCheck.passed && metrics.tariffCheck.warningMessage
-              ? metrics.tariffCheck.warningMessage
-              : !metrics.sajTariffCheck.passed && metrics.sajTariffCheck.warningMessage
-                ? metrics.sajTariffCheck.warningMessage
-                : ""}
-          </span>
-        </div>
-      )}
-
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <button
-          type="button"
-          onClick={() => setIsSourceModalOpen(true)}
-          className="inline-flex items-center gap-1.5 font-semibold text-[#1B1B19] transition hover:text-[#B66D44]"
-        >
-          <Eye className="h-3.5 w-3.5" />
-          View Original Bill Source
-        </button>
-        <div className="flex items-center gap-2.5">
-          <select
-            value={billTypeHint}
-            onChange={(e) => setBillTypeHint(e.target.value as "AUTO" | "TNB" | "SAJ")}
-            aria-label="Bill type hint"
-            className="rounded-full border border-white/75 bg-white/55 px-2.5 py-0.5 text-[11px] font-medium text-[#1B1B19] outline-none"
-          >
-            <option value="AUTO">OCR: Auto</option>
-            <option value="TNB">OCR: TNB</option>
-            <option value="SAJ">OCR: SAJ</option>
-          </select>
-          <button
-            type="button"
-            onClick={() => setIsEditingBills((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#064E3B] hover:underline"
-          >
-            <Pencil className="h-3 w-3" />
-            {isEditingBills ? "Close Edit" : "Edit / Confirm"}
-          </button>
-          <button
-            type="button"
-            onClick={handleSimulateTariffAnomaly}
-            className="text-[11px] font-semibold text-[#B66D44] hover:underline"
-          >
-            Test Tariff Check
-          </button>
-        </div>
-      </div>
-
-      {isEditingBills && (
-        <div className="mt-3 space-y-2.5 rounded-2xl border border-white/80 bg-white/70 p-3 text-[11px]">
-          <div className="flex items-center justify-between">
-            <span className="font-bold text-[#1B1B19]">
-              Review &amp; Correct Extracted Values
-            </span>
-            <button
-              type="button"
-              onClick={handleConfirmManualEdits}
-              className="inline-flex items-center gap-1 rounded-full bg-[#064E3B] px-3 py-1 text-[10px] font-semibold text-white transition hover:bg-[#059669]"
-            >
-              <Check className="h-3 w-3" />
-              Confirm &amp; Apply
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="space-y-1.5 rounded-xl bg-white/80 p-2.5">
-              <p className="font-bold text-[#1B1B19]">TNB Electricity (kWh &amp; RM)</p>
-              <input
-                type="text"
-                aria-label="TNB Company Name"
-                placeholder="Company Name"
-                value={tnbBill?.accountHolder ?? ""}
-                onChange={(e) =>
-                  handleUpdateBillField("TNB", { accountHolder: e.target.value })
-                }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
-              />
-              <input
-                type="text"
-                aria-label="TNB Billing Period"
-                placeholder="Billing Period (e.g. 01 Aug 2026 - 31 Aug 2026)"
-                value={tnbBill?.billingPeriod ?? ""}
-                onChange={(e) =>
-                  handleUpdateBillField("TNB", { billingPeriod: e.target.value })
-                }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
-              />
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="number"
-                  min={0}
-                  aria-label="TNB Usage kWh"
-                  placeholder="kWh"
-                  value={tnbBill?.usage ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("TNB", {
-                      usage: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  aria-label="TNB Amount RM"
-                  placeholder="Total RM"
-                  value={tnbBill?.totalRm ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("TNB", {
-                      totalRm: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5 rounded-xl bg-white/80 p-2.5">
-              <p className="font-bold text-[#1B1B19]">Ranhill SAJ Water (m³ &amp; RM)</p>
-              <input
-                type="text"
-                aria-label="SAJ Company Name"
-                placeholder="Company Name"
-                value={sajBill?.accountHolder ?? ""}
-                onChange={(e) =>
-                  handleUpdateBillField("SAJ", { accountHolder: e.target.value })
-                }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
-              />
-              <input
-                type="text"
-                aria-label="SAJ Billing Period"
-                placeholder="Billing Period (e.g. 01 Aug 2026 - 31 Aug 2026)"
-                value={sajBill?.billingPeriod ?? ""}
-                onChange={(e) =>
-                  handleUpdateBillField("SAJ", { billingPeriod: e.target.value })
-                }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
-              />
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="number"
-                  min={0}
-                  aria-label="SAJ Usage m3"
-                  placeholder="m3"
-                  value={sajBill?.usage ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("SAJ", {
-                      usage: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  aria-label="SAJ Amount RM"
-                  placeholder="Total RM"
-                  value={sajBill?.totalRm ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("SAJ", {
-                      totalRm: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isExpanded && (
-        <div className="mt-5 grid grid-cols-1 gap-4 rounded-2xl bg-white/55 p-4 text-xs sm:grid-cols-2">
-          <div className="rounded-xl bg-white/75 p-3.5">
-            <p className="font-semibold text-[#1B1B19]">
-              Bill Verification &amp; Tariff Check
-            </p>
-            <div className="mt-2.5 space-y-2.5 text-[11px]">
-              <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
-                <p className="font-semibold text-[#1B1B19]">TNB Rate Check</p>
-                <p
-                  className={`mt-0.5 font-medium tabular-nums ${metrics.tariffCheck.passed ? "text-[#059669]" : "text-[#D97706]"
-                    }`}
-                >
-                  {tnbBill
-                    ? `${formatRM(tnbBill.totalRm)} ÷ ${tnbBill.usage.toLocaleString(
-                      "en-MY"
-                    )} kWh = RM ${(metrics.tariffCheck.rateRmPerKwh ?? 0).toFixed(2)}/kWh (${metrics.tariffCheck.passed
-                      ? "Normal Commercial Range ✓"
-                      : "Outside Normal Range ⚠"
-                    })`
-                    : "No TNB electricity bill loaded yet"}
+        {/* Utility Rows */}
+        <div className="mt-3.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/50 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/85 text-[#B66D44] shadow-2xs">
+                <Zap className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#1B1B19]">TNB Electricity (Scope 2)</p>
+                <p className="truncate font-mono text-[11px] tabular-nums text-[#1B1B19]/65">
+                  {tnbBill ? `${tnbBill.usage.toLocaleString("en-MY")} kWh` : "—"} •{" "}
+                  {formatCarbon(metrics.scope2PowerTco2e)}
+                  {tnbBill?.fileName ? ` • ${tnbBill.fileName}` : ""}
                 </p>
               </div>
-              <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
-                <p className="font-semibold text-[#1B1B19]">SAJ Water Check</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-2 text-right">
+              <div>
+                <p className="font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
+                  {tnbBill ? formatRM(tnbBill.totalRm) : "—"}
+                </p>
                 <p
-                  className={`mt-0.5 font-medium tabular-nums ${!sajBill
-                      ? "text-[#1B1B19]/60"
-                      : metrics.sajTariffCheck.passed
+                  className={`font-mono text-[11px] font-semibold tabular-nums ${tnbBill?.sourceMode === "fallback"
+                      ? "text-[#D97706]"
+                      : metrics.tariffCheck.passed
                         ? "text-[#059669]"
                         : "text-[#D97706]"
                     }`}
                 >
-                  {sajBill
-                    ? `${sajBill.usage.toLocaleString("en-MY")} m³ (RM ${(
-                      metrics.sajTariffCheck.ratePerUnit ?? 0
-                    ).toFixed(2)}/m³ • ${metrics.sajTariffCheck.passed ? "Plausible ✓" : "Needs Review ⚠"
-                    })`
-                    : "No SAJ water bill loaded yet"}
+                  {tnbBill
+                    ? tnbBill.sourceMode === "fallback"
+                      ? "Demo Fallback"
+                      : `${tnbBill.effectiveConfidence}% Conf.`
+                    : "—"}
+                </p>
+              </div>
+              {tnbBill && (
+                <button
+                  type="button"
+                  onClick={() => handleRemoveBill("TNB")}
+                  aria-label="Remove TNB bill"
+                  title="Remove TNB bill"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-[#1B1B19]/60 transition hover:bg-red-50 hover:text-[#DC2626]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/50 px-3 py-2">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/85 text-[#1B1B19]/75 shadow-2xs">
+                <Droplets className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-[#1B1B19]">Ranhill SAJ Water (Scope 3)</p>
+                <p className="truncate font-mono text-[11px] tabular-nums text-[#1B1B19]/65">
+                  {sajBill ? `${sajBill.usage.toLocaleString("en-MY")} m3` : "—"} •{" "}
+                  {formatCarbon(metrics.scope3WaterTco2e)}
+                  {sajBill?.fileName ? ` • ${sajBill.fileName}` : ""}
                 </p>
               </div>
             </div>
+            <div className="flex shrink-0 items-center gap-2 text-right">
+              <div>
+                <p className="font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
+                  {sajBill ? formatRM(sajBill.totalRm) : "—"}
+                </p>
+                <p
+                  className={`font-mono text-[11px] font-semibold tabular-nums ${sajBill?.sourceMode === "fallback"
+                      ? "text-[#D97706]"
+                      : metrics.sajTariffCheck.passed || !sajBill
+                        ? "text-[#1B1B19]/65"
+                        : "text-[#D97706]"
+                    }`}
+                >
+                  {sajBill
+                    ? sajBill.sourceMode === "fallback"
+                      ? "Demo Fallback"
+                      : `${sajBill.effectiveConfidence}% Conf.`
+                    : "—"}
+                </p>
+              </div>
+              {sajBill && (
+                <button
+                  type="button"
+                  onClick={() => handleRemoveBill("SAJ")}
+                  aria-label="Remove SAJ bill"
+                  title="Remove SAJ bill"
+                  className="flex h-6 w-6 items-center justify-center rounded-full bg-white/80 text-[#1B1B19]/60 transition hover:bg-red-50 hover:text-[#DC2626]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
           </div>
-          <div className="flex flex-col justify-between gap-3">
-            <div className="rounded-xl bg-white/75 p-3.5">
-              <p className="font-semibold text-[#1B1B19]">
-                Automated Tariff Protection
-              </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[#1B1B19]/75">
-                Automated Tariff Protection: Verifies that your TNB bill falls within normal
-                Malaysian commercial rates (RM 0.45 – RM 0.75/kWh) to prevent scanning mistakes.
-              </p>
+
+          {!isExpanded && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-white/30 px-3 py-2">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-400">
+                  <Fuel className="h-4 w-4" />
+                </span>
+                <p className="text-xs font-medium text-slate-500">
+                  Commercial Diesel &amp; Fleet (Scope 1)
+                </p>
+              </div>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                Upcoming · v2.0
+              </span>
             </div>
-            <div className="rounded-xl bg-white/65 px-3.5 py-2.5 text-[11px] text-[#1B1B19]/75">
-              <strong>Phase 2 Roadmap:</strong> Scope 1 Commercial Diesel &amp; Fleet Fuel receipt
-              scanning planned.
-            </div>
+          )}
+
+          <div className="flex items-center justify-between px-1 pt-0.5 text-xs">
+            <span className="font-medium text-[#1B1B19]/70">Annualized Utility Spend (12×)</span>
+            <span className="font-mono font-bold tabular-nums text-[#1B1B19]">
+              {formatRM(metrics.annualUtilitySpendRm)}/yr
+            </span>
           </div>
         </div>
-      )}
+
+        {metrics.hasValidationIssue && (
+          <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#D97706]/35 bg-amber-50/90 p-2.5 text-[11px] font-medium text-[#D97706]">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+            <span>
+              {metrics.missingFields.length > 0
+                ? `Missing required fields: ${metrics.missingFields.join(", ")}. `
+                : ""}
+              {metrics.invalidPeriodBills.length > 0
+                ? `Check billing period on ${metrics.invalidPeriodBills.join(" & ")}. `
+                : ""}
+              {!metrics.tariffCheck.passed && metrics.tariffCheck.warningMessage
+                ? metrics.tariffCheck.warningMessage
+                : !metrics.sajTariffCheck.passed && metrics.sajTariffCheck.warningMessage
+                  ? metrics.sajTariffCheck.warningMessage
+                  : ""}
+            </span>
+          </div>
+        )}
+
+        {isEditingBills && (
+          <div className="mt-3 space-y-2.5 rounded-2xl border border-white/80 bg-white/75 p-3 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-bold text-[#1B1B19]">
+                Review &amp; Correct Extracted Values
+              </span>
+              <button
+                type="button"
+                onClick={handleConfirmManualEdits}
+                className="inline-flex items-center gap-1 rounded-full bg-[#064E3B] px-3 py-1 text-[11px] font-semibold text-white transition hover:bg-[#059669]"
+              >
+                <Check className="h-3 w-3" />
+                Confirm &amp; Apply
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <div className="space-y-1.5 rounded-xl bg-white/85 p-2.5">
+                <p className="font-bold text-[#1B1B19]">TNB Electricity (kWh &amp; RM)</p>
+                <input
+                  type="text"
+                  aria-label="TNB Company Name"
+                  placeholder="Company Name"
+                  value={tnbBill?.accountHolder ?? ""}
+                  onChange={(e) =>
+                    handleUpdateBillField("TNB", { accountHolder: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                />
+                <input
+                  type="text"
+                  aria-label="TNB Billing Period"
+                  placeholder="Billing Period (e.g. 01 Aug 2026 - 31 Aug 2026)"
+                  value={tnbBill?.billingPeriod ?? ""}
+                  onChange={(e) =>
+                    handleUpdateBillField("TNB", { billingPeriod: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="TNB Usage kWh"
+                    placeholder="kWh"
+                    value={tnbBill?.usage ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("TNB", {
+                        usage: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    aria-label="TNB Amount RM"
+                    placeholder="Total RM"
+                    value={tnbBill?.totalRm ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("TNB", {
+                        totalRm: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5 rounded-xl bg-white/85 p-2.5">
+                <p className="font-bold text-[#1B1B19]">Ranhill SAJ Water (m³ &amp; RM)</p>
+                <input
+                  type="text"
+                  aria-label="SAJ Company Name"
+                  placeholder="Company Name"
+                  value={sajBill?.accountHolder ?? ""}
+                  onChange={(e) =>
+                    handleUpdateBillField("SAJ", { accountHolder: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                />
+                <input
+                  type="text"
+                  aria-label="SAJ Billing Period"
+                  placeholder="Billing Period (e.g. 01 Aug 2026 - 31 Aug 2026)"
+                  value={sajBill?.billingPeriod ?? ""}
+                  onChange={(e) =>
+                    handleUpdateBillField("SAJ", { billingPeriod: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                />
+                <div className="grid grid-cols-2 gap-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="SAJ Usage m3"
+                    placeholder="m3"
+                    value={sajBill?.usage ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("SAJ", {
+                        usage: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    aria-label="SAJ Amount RM"
+                    placeholder="Total RM"
+                    value={sajBill?.totalRm ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("SAJ", {
+                        totalRm: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {isExpanded && (
+          <div className="mt-4 grid grid-cols-1 gap-4 rounded-2xl bg-white/55 p-4 text-xs sm:grid-cols-2">
+            <div className="rounded-xl bg-white/75 p-3.5">
+              <p className="font-semibold text-[#1B1B19]">
+                Bill Verification &amp; Tariff Check
+              </p>
+              <div className="mt-2.5 space-y-2.5 text-[11px]">
+                <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
+                  <p className="font-semibold text-[#1B1B19]">TNB Rate Check</p>
+                  <p
+                    className={`mt-0.5 font-medium tabular-nums ${metrics.tariffCheck.passed ? "text-[#059669]" : "text-[#D97706]"
+                      }`}
+                  >
+                    {tnbBill
+                      ? `${formatRM(tnbBill.totalRm)} ÷ ${tnbBill.usage.toLocaleString(
+                        "en-MY"
+                      )} kWh = RM ${(metrics.tariffCheck.rateRmPerKwh ?? 0).toFixed(2)}/kWh (${metrics.tariffCheck.passed
+                        ? "Normal Commercial Range ✓"
+                        : "Outside Normal Range ⚠"
+                      })`
+                      : "No TNB electricity bill loaded yet"}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
+                  <p className="font-semibold text-[#1B1B19]">SAJ Water Check</p>
+                  <p
+                    className={`mt-0.5 font-medium tabular-nums ${!sajBill
+                        ? "text-[#1B1B19]/60"
+                        : metrics.sajTariffCheck.passed
+                          ? "text-[#059669]"
+                          : "text-[#D97706]"
+                      }`}
+                  >
+                    {sajBill
+                      ? `${sajBill.usage.toLocaleString("en-MY")} m³ (RM ${(
+                        metrics.sajTariffCheck.ratePerUnit ?? 0
+                      ).toFixed(2)}/m³ • ${metrics.sajTariffCheck.passed ? "Plausible ✓" : "Needs Review ⚠"
+                      })`
+                      : "No SAJ water bill loaded yet"}
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-col justify-between gap-3">
+              <div className="rounded-xl bg-white/75 p-3.5">
+                <p className="font-semibold text-[#1B1B19]">
+                  Automated Tariff Protection
+                </p>
+                <p className="mt-1.5 text-[11px] leading-relaxed text-[#1B1B19]/75">
+                  Automated Tariff Protection: Verifies that your TNB bill falls within normal
+                  Malaysian commercial rates (RM 0.45 – RM 0.75/kWh) to prevent scanning mistakes.
+                </p>
+              </div>
+              <div className="rounded-xl bg-white/65 px-3.5 py-2.5 text-[11px] text-[#1B1B19]/75">
+                <strong>Phase 2 Roadmap:</strong> Scope 1 Commercial Diesel &amp; Fleet Fuel receipt
+                scanning planned.
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#1B1B19]/10 pt-3 text-xs">
+          <button
+            type="button"
+            onClick={() => setIsSourceModalOpen(true)}
+            className="inline-flex items-center gap-1.5 font-semibold text-[#1B1B19] transition hover:text-[#B66D44]"
+          >
+            <Eye className="h-3.5 w-3.5" />
+            View Original Bill Source
+          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <select
+              value={billTypeHint}
+              onChange={(e) => setBillTypeHint(e.target.value as "AUTO" | "TNB" | "SAJ")}
+              aria-label="Bill type hint"
+              className="rounded-full border border-white/75 bg-white/65 px-2.5 py-1 text-[11px] font-medium text-[#1B1B19] outline-none"
+            >
+              <option value="AUTO">OCR: Auto</option>
+              <option value="TNB">OCR: TNB</option>
+              <option value="SAJ">OCR: SAJ</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setIsEditingBills((prev) => !prev)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#064E3B] hover:underline"
+            >
+              <Pencil className="h-3 w-3" />
+              {isEditingBills ? "Close Edit" : "Edit / Confirm"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSimulateTariffAnomaly}
+              className="text-[11px] font-semibold text-[#B66D44] hover:underline"
+            >
+              Test Tariff Check
+            </button>
+          </div>
+        </div>
+      </div>
     </LiquidGlassCard>
   );
 
@@ -1196,78 +1297,111 @@ export function GreenLogDashboard() {
     <LiquidGlassCard
       variant="glass"
       onClick={(e) => handleCardSurfaceClick(e, "chart")}
-      className={`p-3.5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+      className={`h-full p-4 sm:p-5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B66D44]">
-            Load Anomaly Profile
-          </span>
-          <h2 className="text-sm font-bold text-[#1B1B19]">
-            2026 Monthly Power Trend
-          </h2>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="rounded-full bg-[#B66D44]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#B66D44]">
-            {metrics.consumptionAlert.badgeText}
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              isExpanded ? handleCloseModule() : handleExpandModule("chart")
-            }
-            aria-label={isExpanded ? "Close detail view" : "Expand Energy Trend"}
-            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/70 bg-white/55 text-[#1B1B19]/75 transition hover:bg-white/85"
-          >
-            {isExpanded ? <X className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-3">
-        <PowerTrendChart
-          augustKwh={tnbBill?.usage ?? 0}
-          augustRm={tnbBill?.totalRm ?? 0}
-          expanded={isExpanded}
-          variancePct={metrics.consumptionAlert.variancePct}
-          hasComparisonData={metrics.consumptionAlert.hasComparisonData}
-          alertType={metrics.consumptionAlert.alertType}
-          alertLabel={metrics.consumptionAlert.badgeText}
-          isSampleMode={tnbBill?.sourceMode === "sample"}
-        />
-      </div>
-
-      <div className="mt-2.5 flex items-center justify-between text-[10px] text-[#1B1B19]/65">
-        <span>TNB: {TNB_EMISSION_FACTOR} kg CO2e/kWh (ST 2021)</span>
-        <span>SAJ: {SAJ_EMISSION_FACTOR} kg CO2e/m3 (DEFRA Proxy)</span>
-      </div>
-
-      {isExpanded && (
-        <div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl bg-white/50 p-4 text-xs sm:grid-cols-2">
+      <div className="flex h-full flex-col">
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <p className="font-semibold text-[#1B1B19]">Deterministic Carbon Math</p>
-            <p className="mt-1 font-mono text-[11px] text-[#1B1B19]/75">
-              Scope 2: {tnbBill ? tnbBill.usage.toLocaleString("en-MY") : 0} kWh ×{" "}
-              {TNB_EMISSION_FACTOR} = <strong>{formatCarbon(metrics.scope2PowerTco2e)}</strong>
-            </p>
-            <p className="mt-0.5 font-mono text-[11px] text-[#1B1B19]/75">
-              Scope 3 (Cat 1): {sajBill ? sajBill.usage.toLocaleString("en-MY") : 0} m3 ×{" "}
-              {SAJ_EMISSION_FACTOR} = <strong>{formatCarbon(metrics.scope3WaterTco2e)}</strong>
-            </p>
-            <p className="mt-1 text-[10px] text-[#1B1B19]/65">
-              {metrics.consumptionAlert.summaryText}
-            </p>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B66D44]">
+              Step 02 • Load Anomaly Profile
+            </span>
+            <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#1B1B19]">
+              2026 Monthly Power Trend
+            </h2>
           </div>
-          <div>
-            <p className="font-semibold text-[#1B1B19]">Methodology &amp; Citations</p>
-            <p className="mt-1 text-[11px] text-[#1B1B19]/70">
-              {TNB_FACTOR_CITATION}; {SAJ_FACTOR_CITATION}. Phase 2 adds Scope 1 Commercial Diesel
-              &amp; Fleet Fuel.
-            </p>
+
+          <div className="flex items-center gap-2">
+            <span className="rounded-full bg-[#B66D44]/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[#B66D44]">
+              {metrics.consumptionAlert.badgeText}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                isExpanded ? handleCloseModule() : handleExpandModule("chart")
+              }
+              aria-label={isExpanded ? "Close detail view" : "Expand Energy Trend"}
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/70 bg-white/60 text-[#1B1B19]/75 transition hover:bg-white/90"
+            >
+              {isExpanded ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
           </div>
         </div>
-      )}
+
+        <div className="mt-3.5">
+          <PowerTrendChart
+            augustKwh={tnbBill?.usage ?? 0}
+            augustRm={tnbBill?.totalRm ?? 0}
+            expanded={isExpanded}
+            variancePct={metrics.consumptionAlert.variancePct}
+            hasComparisonData={metrics.consumptionAlert.hasComparisonData}
+            alertType={metrics.consumptionAlert.alertType}
+            alertLabel={metrics.consumptionAlert.badgeText}
+            isSampleMode={tnbBill?.sourceMode === "sample"}
+          />
+        </div>
+
+        {/* Scannable Alert Summary & Scope Breakdown */}
+        <div className="mt-3.5 space-y-2.5">
+          <div className="rounded-xl bg-white/50 px-3 py-2 text-[11px] leading-relaxed text-[#1B1B19]/80">
+            <p className="font-medium text-[#1B1B19]">{metrics.consumptionAlert.summaryText}</p>
+            <p className="mt-0.5 text-[10px] text-[#1B1B19]/60">
+              {tnbBill?.sourceMode === "sample"
+                ? "Jan–Jul bars reflect the illustrative Pasir Gudang sample baseline."
+                : "Custom cycle mode — Jan–Jul bars are empty (Phase 1 stores active cycle only)."}
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-xl bg-white/55 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1B1B19]/60">
+                Scope 2 Power
+              </p>
+              <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
+                {formatCarbon(metrics.scope2PowerTco2e)}
+              </p>
+            </div>
+            <div className="rounded-xl bg-white/55 px-3 py-2">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1B1B19]/60">
+                Scope 3 Water
+              </p>
+              <p className="mt-0.5 font-mono text-xs font-bold tabular-nums text-[#1B1B19]">
+                {formatCarbon(metrics.scope3WaterTco2e)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {isExpanded && (
+          <div className="mt-4 grid grid-cols-1 gap-3 rounded-2xl bg-white/50 p-4 text-xs sm:grid-cols-2">
+            <div>
+              <p className="font-semibold text-[#1B1B19]">Deterministic Carbon Math</p>
+              <p className="mt-1 font-mono text-[11px] text-[#1B1B19]/75">
+                Scope 2: {tnbBill ? tnbBill.usage.toLocaleString("en-MY") : 0} kWh ×{" "}
+                {TNB_EMISSION_FACTOR} = <strong>{formatCarbon(metrics.scope2PowerTco2e)}</strong>
+              </p>
+              <p className="mt-0.5 font-mono text-[11px] text-[#1B1B19]/75">
+                Scope 3 (Cat 1): {sajBill ? sajBill.usage.toLocaleString("en-MY") : 0} m3 ×{" "}
+                {SAJ_EMISSION_FACTOR} = <strong>{formatCarbon(metrics.scope3WaterTco2e)}</strong>
+              </p>
+              <p className="mt-1 text-[10px] text-[#1B1B19]/65">
+                {metrics.consumptionAlert.summaryText}
+              </p>
+            </div>
+            <div>
+              <p className="font-semibold text-[#1B1B19]">Methodology &amp; Citations</p>
+              <p className="mt-1 text-[11px] text-[#1B1B19]/70">
+                {TNB_FACTOR_CITATION}; {SAJ_FACTOR_CITATION}. Phase 2 adds Scope 1 Commercial Diesel
+                &amp; Fleet Fuel.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#1B1B19]/10 pt-3 text-[11px] text-[#1B1B19]/65">
+          <span>TNB: {TNB_EMISSION_FACTOR} kg CO2e/kWh (ST 2021)</span>
+          <span>SAJ: {SAJ_EMISSION_FACTOR} kg CO2e/m3 (DEFRA Proxy)</span>
+        </div>
+      </div>
     </LiquidGlassCard>
   );
 
@@ -1275,237 +1409,271 @@ export function GreenLogDashboard() {
     <LiquidGlassCard
       variant="solid"
       onClick={(e) => handleCardSurfaceClick(e, "incentives")}
-      className={`p-3.5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+      className={`h-full p-4 sm:p-5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B66D44]">
-            Matched Incentives &amp; Sign-Off
-          </span>
-          <h2 className="text-sm font-bold text-[#1B1B19]">
-            Anti-Cheat Review &amp; Green Grants
-          </h2>
+      <div className="flex h-full flex-col gap-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B66D44]">
+              Step 03 • Matched Incentives &amp; Sign-Off
+            </span>
+            <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#1B1B19]">
+              Anti-Cheat Review &amp; Green Grants
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            onClick={() =>
+              isExpanded ? handleCloseModule() : handleExpandModule("incentives")
+            }
+            aria-label={isExpanded ? "Close detail view" : "Expand Incentives & Actions"}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#1B1B19]/10 bg-white text-[#1B1B19]/75 transition hover:bg-white/90"
+          >
+            {isExpanded ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            isExpanded ? handleCloseModule() : handleExpandModule("incentives")
-          }
-          aria-label={isExpanded ? "Close detail view" : "Expand Incentives & Actions"}
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-[#1B1B19]/10 bg-white text-[#1B1B19]/75 transition hover:bg-white/90"
-        >
-          {isExpanded ? <X className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-        </button>
-      </div>
-
-      {/* Divider-free Ranking List on #F3F1F1 Solid Surface */}
-      <div className="mt-2.5 space-y-1.5">
-        {recommendations.map((rec) => (
-          <div
-            key={rec.code}
-            className="flex items-center justify-between rounded-xl bg-white/80 px-3 py-1.5"
-          >
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] font-bold text-[#B66D44]">
-                {rec.code}
-              </span>
-              <span className="text-xs font-semibold text-[#1B1B19]">{rec.title}</span>
-            </div>
-            <span
-              className={`font-mono text-[11px] font-bold tabular-nums ${rec.tone === "emerald"
-                  ? "text-[#059669]"
-                  : rec.tone === "amber"
-                    ? "text-[#D97706]"
-                    : rec.tone === "copper"
-                      ? "rounded-full bg-[#B66D44]/15 px-2 py-0.5 text-[10px] text-[#B66D44]"
-                      : "text-slate-500"
-                }`}
-            >
-              {rec.badgeText}
+        {/* Section A: Matched Green Incentives */}
+        <section className="rounded-2xl border border-white/90 bg-white/65 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#1B1B19]">
+              A. Matched Green Incentives
+            </h3>
+            <span className="text-[10px] font-medium text-[#1B1B19]/55">
+              Illustrative estimates • Eligibility req.
             </span>
           </div>
-        ))}
-      </div>
 
-      {/* Anti-Cheat 4-Option Radio Pill Selector */}
-      <div className="mt-3">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1B1B19]/60">
-          Explain the August change in electricity usage.
-        </p>
-
-        <div
-          className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
-          role="radiogroup"
-          aria-label="Power spike justification"
-        >
-          {ANTI_CHEAT_OPTIONS.map((opt) => {
-            const isSelected = selectedOptionId === opt.id;
-            const isRedOpt = !opt.isValid;
-
-            return (
-              <label
-                key={opt.id}
-                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 transition ${isSelected
-                    ? isRedOpt
-                      ? "border-[#DC2626] bg-red-50/90"
-                      : "border-[#B66D44] bg-white shadow-xs"
-                    : "border-transparent bg-white/60 hover:bg-white/90"
-                  }`}
+          <div className="mt-2 space-y-1.5">
+            {recommendations.map((rec) => (
+              <div
+                key={rec.code}
+                className="flex items-center justify-between gap-2 rounded-xl bg-white/90 px-3 py-2"
               >
-                <input
-                  type="radio"
-                  name="antiCheatReview"
-                  value={opt.id}
-                  checked={isSelected}
-                  onChange={() => handleOptionSelect(opt.id)}
-                  className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${isRedOpt ? "accent-[#DC2626]" : "accent-[#B66D44]"
-                    }`}
-                />
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="font-mono text-[11px] font-bold text-[#B66D44]">
+                    {rec.code}
+                  </span>
+                  <span className="truncate text-xs font-semibold text-[#1B1B19]">
+                    {rec.title}
+                  </span>
+                </div>
                 <span
-                  className={`text-[11px] font-semibold leading-tight ${isSelected && isRedOpt ? "text-[#DC2626]" : "text-[#1B1B19]"
+                  className={`shrink-0 font-mono text-[11px] font-bold tabular-nums ${rec.tone === "emerald"
+                      ? "text-[#059669]"
+                      : rec.tone === "amber"
+                        ? "text-[#D97706]"
+                        : rec.tone === "copper"
+                          ? "rounded-full bg-[#B66D44]/15 px-2 py-0.5 text-[10px] text-[#B66D44]"
+                          : "text-slate-500"
                     }`}
                 >
-                  {opt.code}: {opt.title}
+                  {rec.badgeText}
                 </span>
-              </label>
-            );
-          })}
-        </div>
-
-        {selectedOptionId === "option_d" && (
-          <div className="mt-2">
-            <input
-              type="text"
-              value={customReason}
-              onChange={(e) => handleCustomReasonChange(e.target.value)}
-              placeholder="Enter your reason for the August change in electricity usage..."
-              aria-label="Other reason explanation"
-              className="w-full rounded-xl border border-[#1B1B19]/15 bg-white px-3 py-2 text-xs text-[#1B1B19] placeholder:text-[#1B1B19]/40 focus:border-[#B66D44] focus:outline-none"
-            />
+              </div>
+            ))}
           </div>
-        )}
+        </section>
 
-        {isOptionDMissingReason && (
-          <div
-            role="alert"
-            className="mt-2 rounded-xl border border-[#D97706]/35 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#D97706]"
-          >
-            Please enter a reason before generating the Level 1 report.
-          </div>
-        )}
-
-        {isGuardrailBlocked && (
-          <div
-            role="alert"
-            className="mt-2 rounded-xl border border-[#DC2626]/30 bg-red-50 px-3 py-1.5 text-[11px] font-semibold text-[#DC2626]"
-          >
-            ⛔ Guardrail Blocked — Select Option A, B, or D to unlock Level 1 report sign-off.
-          </div>
-        )}
-
-        {metrics.hasValidationIssue && (
-          <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-[11px] font-medium text-amber-900">
-            <input
-              type="checkbox"
-              checked={manualOverrideConfirmed}
-              onChange={(e) => setManualOverrideConfirmed(e.target.checked)}
-              className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#064E3B]"
-            />
-            <span>
-              Validation warning active — confirm you reviewed the bill figures before generating
-              Level 1 Report.
+        {/* Section B: Operational Variance Review */}
+        <section className="rounded-2xl border border-white/90 bg-white/65 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#1B1B19]">
+              B. Operational Variance Review
+            </h3>
+            <span className="rounded-full bg-[#B66D44]/15 px-2 py-0.5 font-mono text-[10px] font-bold text-[#B66D44]">
+              {metrics.consumptionAlert.badgeText}
             </span>
-          </label>
+          </div>
+          <p className="mt-1 text-[11px] text-[#1B1B19]/65">
+            Explain the August change in electricity usage before Level 1 sign-off.
+          </p>
+
+          <div
+            className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
+            role="radiogroup"
+            aria-label="Power spike justification"
+          >
+            {ANTI_CHEAT_OPTIONS.map((opt) => {
+              const isSelected = selectedOptionId === opt.id;
+              const isRedOpt = !opt.isValid;
+
+              return (
+                <label
+                  key={opt.id}
+                  className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 transition ${isSelected
+                      ? isRedOpt
+                        ? "border-[#DC2626] bg-red-50/90"
+                        : "border-[#B66D44] bg-white shadow-xs"
+                      : "border-transparent bg-white/75 hover:bg-white"
+                    }`}
+                >
+                  <input
+                    type="radio"
+                    name="antiCheatReview"
+                    value={opt.id}
+                    checked={isSelected}
+                    onChange={() => handleOptionSelect(opt.id)}
+                    className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${isRedOpt ? "accent-[#DC2626]" : "accent-[#B66D44]"
+                      }`}
+                  />
+                  <span
+                    className={`text-[11px] font-semibold leading-snug ${isSelected && isRedOpt ? "text-[#DC2626]" : "text-[#1B1B19]"
+                      }`}
+                  >
+                    {opt.code}: {opt.title}
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+
+          {selectedOptionId === "option_d" && (
+            <div className="mt-2">
+              <input
+                type="text"
+                value={customReason}
+                onChange={(e) => handleCustomReasonChange(e.target.value)}
+                placeholder="Enter your reason for the August change in electricity usage..."
+                aria-label="Other reason explanation"
+                className="w-full rounded-xl border border-[#1B1B19]/15 bg-white px-3 py-2 text-xs text-[#1B1B19] placeholder:text-[#1B1B19]/40 focus:border-[#B66D44] focus:outline-none"
+              />
+            </div>
+          )}
+
+          {isOptionDMissingReason && (
+            <div
+              role="alert"
+              className="mt-2 rounded-xl border border-[#D97706]/35 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#D97706]"
+            >
+              Please enter a reason before generating the Level 1 report.
+            </div>
+          )}
+
+          {isGuardrailBlocked && (
+            <div
+              role="alert"
+              className="mt-2 rounded-xl border border-[#DC2626]/30 bg-red-50 px-3 py-1.5 text-[11px] font-semibold text-[#DC2626]"
+            >
+              ⛔ Guardrail Blocked — Select Option A, B, or D to unlock Level 1 report sign-off.
+            </div>
+          )}
+
+          {metrics.hasValidationIssue && (
+            <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-[11px] font-medium text-amber-900">
+              <input
+                type="checkbox"
+                checked={manualOverrideConfirmed}
+                onChange={(e) => setManualOverrideConfirmed(e.target.checked)}
+                className="mt-0.5 h-3.5 w-3.5 shrink-0 accent-[#064E3B]"
+              />
+              <span>
+                Validation warning active — confirm you reviewed the bill figures before generating
+                Level 1 Report.
+              </span>
+            </label>
+          )}
+        </section>
+
+        {/* Section C: Report Generation & Actions */}
+        <section className="mt-auto rounded-2xl border border-white/90 bg-white/75 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#1B1B19]">
+              C. Report Generation &amp; Actions
+            </h3>
+            <span className="text-[10px] font-medium text-[#1B1B19]/55">
+              L1: Bill-based • L2: Simulated preview
+            </span>
+          </div>
+
+          <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <button
+              type="button"
+              onClick={handleGenerateLevel1}
+              disabled={!canSignOff}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${!canSignOff
+                  ? "cursor-not-allowed bg-black/10 text-black/35"
+                  : reportTier !== "pending"
+                    ? "border border-[#D97706] bg-amber-50 text-[#D97706]"
+                    : "bg-[#064E3B] text-white shadow-sm hover:bg-[#059669]"
+                }`}
+            >
+              <FileCheck2 className="h-3.5 w-3.5" />
+              {reportTier === "pending" ? "Generate Level 1 Report" : "Level 1 Ready"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleUpgradeLevel2}
+              disabled={!canSignOff || reportTier === "pending" || reportTier === "level2"}
+              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${reportTier === "level2"
+                  ? "border border-[#059669] bg-emerald-50 text-[#064E3B]"
+                  : !canSignOff || reportTier === "pending"
+                    ? "cursor-not-allowed bg-black/5 text-black/30"
+                    : "bg-[#1B1B19] text-white shadow-sm hover:bg-black"
+                }`}
+            >
+              <Award className="h-3.5 w-3.5" />
+              {reportTier === "level2" ? "Level 2 Preview Active" : "Preview Level 2"}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleConnectGreenBank}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1B1B19]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#1B1B19] transition hover:border-[#B66D44] hover:text-[#B66D44]"
+            >
+              <Landmark className="h-3.5 w-3.5" />
+              Green Bank &amp; Solar
+            </button>
+
+            <button
+              type="button"
+              onClick={handlePrintPdf}
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1B1B19]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#1B1B19] transition hover:bg-white/80"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              A4 PDF
+            </button>
+          </div>
+
+          {reportTier === "level1" && (
+            <div
+              role="status"
+              className="mt-2.5 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-[11px] font-semibold text-[#D97706]"
+            >
+              Preliminary report generated.
+            </div>
+          )}
+
+          {reportTier === "level2" && (
+            <div
+              role="status"
+              className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/90 px-3 py-1.5 text-[11px] font-semibold text-[#064E3B]"
+            >
+              Third-party verification simulated.
+            </div>
+          )}
+
+          {referralGenerated && (
+            <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#1B1B19]/10 bg-white px-3 py-1.5 text-[11px]">
+              <span className="text-[#1B1B19]/75">
+                Simulated Partner Referral Preview (Not Connected to Live Bank/EPC)
+              </span>
+              <span className="font-mono font-bold text-[#B66D44]">{referralId}</span>
+            </div>
+          )}
+        </section>
+
+        {isExpanded && (
+          <div className="rounded-2xl bg-white/80 p-4 text-[11px] leading-relaxed text-[#1B1B19]/75">
+            <strong>Proposed Business Model:</strong> Free utility preparation for Johor SMEs,
+            with proposed referral attribution (
+            <code className="font-mono font-semibold text-[#B66D44]">{referralId}</code>) for
+            prospective green-financing banks and SEDA solar EPCs (partnerships not yet signed).
+          </div>
         )}
       </div>
-
-      {/* Primary Action Pills */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={handleGenerateLevel1}
-          disabled={!canSignOff}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${!canSignOff
-              ? "cursor-not-allowed bg-black/10 text-black/35"
-              : reportTier !== "pending"
-                ? "border border-[#D97706] bg-amber-50 text-[#D97706]"
-                : "bg-[#064E3B] text-white shadow-sm hover:bg-[#059669]"
-            }`}
-        >
-          <FileCheck2 className="h-3.5 w-3.5" />
-          {reportTier === "pending" ? "Generate Level 1 Report" : "Level 1 Ready"}
-        </button>
-
-        <button
-          type="button"
-          onClick={handleUpgradeLevel2}
-          disabled={!canSignOff || reportTier === "pending" || reportTier === "level2"}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${reportTier === "level2"
-              ? "border border-[#059669] bg-emerald-50 text-[#064E3B]"
-              : !canSignOff || reportTier === "pending"
-                ? "cursor-not-allowed bg-black/5 text-black/30"
-                : "bg-[#1B1B19] text-white shadow-sm hover:bg-black"
-            }`}
-        >
-          <Award className="h-3.5 w-3.5" />
-          {reportTier === "level2" ? "Level 2 Preview Active" : "Preview Level 2"}
-        </button>
-
-        <button
-          type="button"
-          onClick={handleConnectGreenBank}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#1B1B19]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#1B1B19] transition hover:border-[#B66D44] hover:text-[#B66D44]"
-        >
-          <Landmark className="h-3.5 w-3.5" />
-          Green Bank &amp; Solar
-        </button>
-
-        <button
-          type="button"
-          onClick={handlePrintPdf}
-          className="inline-flex items-center gap-1.5 rounded-full border border-[#1B1B19]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#1B1B19] transition hover:bg-white/80"
-        >
-          <Printer className="h-3.5 w-3.5" />
-          A4 PDF
-        </button>
-      </div>
-
-      {reportTier === "level1" && (
-        <div
-          role="status"
-          className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2 text-xs font-semibold text-[#D97706]"
-        >
-          Preliminary report generated.
-        </div>
-      )}
-
-      {reportTier === "level2" && (
-        <div
-          role="status"
-          className="mt-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2 text-xs font-semibold text-[#064E3B]"
-        >
-          Third-party verification simulated.
-        </div>
-      )}
-
-      {referralGenerated && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/90 px-3.5 py-2 text-xs">
-          <span className="text-[#1B1B19]/75">
-            Simulated Partner Referral Preview (Not Connected to Live Bank/EPC)
-          </span>
-          <span className="font-mono font-bold text-[#B66D44]">{referralId}</span>
-        </div>
-      )}
-
-      {isExpanded && (
-        <div className="mt-4 rounded-2xl bg-white/80 p-4 text-[11px] leading-relaxed text-[#1B1B19]/75">
-          <strong>Proposed Business Model:</strong> Free utility preparation for Johor SMEs,
-          with proposed referral attribution (
-          <code className="font-mono font-semibold text-[#B66D44]">{referralId}</code>) for
-          prospective green-financing banks and SEDA solar EPCs (partnerships not yet signed).
-        </div>
-      )}
     </LiquidGlassCard>
   );
 
@@ -1535,19 +1703,19 @@ export function GreenLogDashboard() {
         </div>
 
         {/* LAYER 1: OUTER MAIN GLASS SHELL */}
-        <div className="glass-shell relative z-10 mx-auto max-w-6xl px-4 py-3.5 sm:px-5 sm:py-4">
+        <div className="glass-shell relative z-10 mx-auto max-w-[1220px] px-4 py-4 sm:px-6 sm:py-5">
           {/* Header Row: Compact Title + Single-Row Pills + Sliding Capsule Menu */}
           <header className="flex flex-col gap-3 pt-1 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
               <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto text-[10px] font-semibold whitespace-nowrap">
-                <span className="shrink-0 rounded-full bg-[#B66D44]/15 px-2 py-0.5 text-[#B66D44]">
+                <span className="shrink-0 rounded-full bg-[#B66D44]/15 px-2.5 py-0.5 text-[#B66D44]">
                   JS-SEZ ESG FinTech
                 </span>
-                <span className="shrink-0 rounded-full bg-white/50 px-2 py-0.5 text-[#1B1B19]/75">
+                <span className="shrink-0 rounded-full bg-white/50 px-2.5 py-0.5 text-[#1B1B19]/75">
                   Scope 2 Power &amp; Scope 3 Water
                 </span>
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 ${!metrics.hasValidationIssue
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 ${!metrics.hasValidationIssue
                       ? "bg-white/50 text-[#059669]"
                       : "bg-amber-100/80 text-[#D97706]"
                     }`}
@@ -1556,7 +1724,7 @@ export function GreenLogDashboard() {
                     ? "Math Cross-Check: Passed"
                     : "Math Cross-Check: Review Needed"}
                 </span>
-                <span className="shrink-0 rounded-full bg-white/50 px-2 py-0.5 text-[#1B1B19]/75">
+                <span className="shrink-0 rounded-full bg-white/50 px-2.5 py-0.5 text-[#1B1B19]/75">
                   Zero Server Storage
                 </span>
               </div>
@@ -1567,7 +1735,7 @@ export function GreenLogDashboard() {
             </div>
 
             {/* Requirement 1: Sliding Elastic Glass Capsule Nav */}
-            <div className="shrink-0 self-start lg:self-center">
+            <div className="max-w-full overflow-x-auto pb-0.5 self-start lg:self-center">
               <GlassNavBar
                 items={NAV_ITEMS}
                 activeId={activeNavId}
@@ -1576,18 +1744,69 @@ export function GreenLogDashboard() {
             </div>
           </header>
 
+          {/* Compact 4-Step Workflow Strip */}
+          <div
+            aria-label="ESG reporting workflow steps"
+            className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 text-[11px] font-semibold whitespace-nowrap"
+          >
+            {[
+              {
+                id: "bills" as ModuleId,
+                step: "1. Upload Bills",
+                done: hasAnyBill && !metrics.hasValidationIssue,
+              },
+              {
+                id: "chart" as ModuleId,
+                step: "2. Analyze Energy",
+                done: Boolean(tnbBill && tnbBill.usage > 0),
+              },
+              {
+                id: "incentives" as ModuleId,
+                step: "3. Review & Sign-Off",
+                done: canSignOff,
+              },
+              {
+                id: "audit" as ModuleId,
+                step: "4. Buyer Report",
+                done: reportTier !== "pending",
+              },
+            ].map((item, idx) => {
+              const isCurrent = expandedModule === item.id;
+              return (
+                <React.Fragment key={item.id}>
+                  {idx > 0 && (
+                    <span aria-hidden="true" className="text-[#1B1B19]/35">
+                      →
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => handleExpandModule(item.id)}
+                    className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 transition ${
+                      isCurrent
+                        ? "border-[#B66D44] bg-white text-[#B66D44] shadow-2xs"
+                        : "border-white/70 bg-white/45 text-[#1B1B19]/80 hover:bg-white/75"
+                    }`}
+                  >
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        item.done ? "bg-[#059669]" : "bg-[#B66D44]/45"
+                      }`}
+                    />
+                    {item.step}
+                  </button>
+                </React.Fragment>
+              );
+            })}
+          </div>
+
           {/* LAYER 2: MODULES GRID OR EXPANDED DETAIL VIEW + THUMBNAIL STRIP */}
           {expandedModule === null ? (
-            <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
-              <div className="flex flex-col gap-4 lg:col-span-5">
-                {renderBillsModule(false)}
-                {renderChartModule(false)}
-              </div>
-
-              <div className="flex flex-col gap-4 lg:col-span-7">
-                {renderAuditModule(false)}
-                {renderIncentivesModule(false)}
-              </div>
+            <div className="mt-4 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
+              {renderBillsModule(false)}
+              {renderChartModule(false)}
+              {renderIncentivesModule(false)}
+              {renderAuditModule(false)}
             </div>
           ) : (
             <div
@@ -1664,7 +1883,6 @@ export function GreenLogDashboard() {
 
       {/* DEDICATED @MEDIA PRINT A4 CERTIFICATE */}
       <PrintableCertificate
-        reportId={reportId}
         tnbBill={tnbBill}
         sajBill={sajBill}
         metrics={metrics}

@@ -97,7 +97,7 @@ export function GlassNavBar<T extends string>({
     <nav
       ref={containerRef}
       aria-label="Workspace Section Switcher"
-      className="relative inline-flex items-center rounded-full border border-white/60 bg-white/35 p-1 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_8px_24px_rgba(92,54,38,0.1)]"
+      className="relative inline-flex shrink-0 items-center rounded-full border border-white/60 bg-white/35 p-1 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75),0_8px_24px_rgba(92,54,38,0.1)]"
     >
       {/* Elastic Sliding Translucent Glass Capsule */}
       <span
@@ -125,7 +125,7 @@ export function GlassNavBar<T extends string>({
             }}
             type="button"
             onClick={() => onSelect(item.id)}
-            className={`relative z-10 cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+            className={`relative z-10 cursor-pointer whitespace-nowrap rounded-full px-3 sm:px-4 py-1.5 text-xs font-semibold transition-colors ${
               isActive ? "text-[#B66D44]" : "text-[#1B1B19]/70 hover:text-[#1B1B19]"
             }`}
           >

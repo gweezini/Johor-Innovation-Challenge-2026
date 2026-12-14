@@ -490,7 +490,7 @@ export function generateDynamicRecommendations(
       },
       {
         code: "03",
-        title: "MIDA GITA & GTFS 5.0 / PKSlestari Check",
+        title: "MIDA GITA & GTFS 5.0 / SME Corp Grant",
         badgeText: "Eligibility Req.",
         tone: "copper",
       },

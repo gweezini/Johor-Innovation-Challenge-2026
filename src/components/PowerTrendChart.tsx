@@ -16,7 +16,6 @@ interface PowerTrendChartProps {
   hasComparisonData?: boolean;
   alertType?: "increase" | "decrease" | "normal" | "insufficient_data";
   alertLabel?: string | null;
-  isSampleMode?: boolean;
   isInitialEmptyState?: boolean;
 }
 
@@ -30,7 +29,6 @@ export function PowerTrendChart({
   hasComparisonData = false,
   alertType = "insufficient_data",
   alertLabel = null,
-  isSampleMode = true,
   isInitialEmptyState = false,
 }: PowerTrendChartProps) {
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
@@ -43,7 +41,7 @@ export function PowerTrendChart({
       : Math.round(resolvedAugKwh * BASE_RATE_RM_PER_KWH);
 
   const isAwaitingAugBill = isInitialEmptyState && resolvedAugKwh === 0;
-  const showHistoricalBaseline = isSampleMode || isInitialEmptyState;
+  const showHistoricalBaseline = true;
   const isAbnormal = alertType === "increase" || alertType === "decrease";
 
   const monthlySeries = [
@@ -71,7 +69,7 @@ export function PowerTrendChart({
     monthlySeries.find((m) => m.month === activeMonthName) ??
     monthlySeries[monthlySeries.length - 1];
 
-  const barHeightClass = expanded ? "h-44" : "h-24";
+  const barHeightClass = expanded ? "h-44" : "h-16";
 
   return (
     <div className="w-full space-y-2.5">
@@ -150,14 +148,17 @@ export function PowerTrendChart({
 
                 {/* Thin rounded-pill track wrapped in high-contrast frosted glass frame when hovered/selected */}
                 <div
-                className={`relative flex w-4 sm:w-[18px] items-end overflow-hidden rounded-full transition-all duration-300 ease-out ${barHeightClass} ${isActive
-                      ? isSpikeBar
-                        ? "scale-110 border-2 border-amber-600 bg-amber-500/15 backdrop-blur-md shadow-md"
-                        : "scale-110 border-2 border-slate-800 bg-slate-900/10 backdrop-blur-md shadow-md"
-                      : isSpikeBar
-                        ? "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-amber-600 group-hover:bg-amber-500/15 group-hover:backdrop-blur-md group-hover:shadow-md"
-                        : "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-slate-800 group-hover:bg-slate-900/10 group-hover:backdrop-blur-md group-hover:shadow-md"
-                    }`}
+                  className={`relative flex w-4 sm:w-[18px] items-end overflow-hidden rounded-full transition-all duration-300 ease-out ${barHeightClass} ${
+                    isAwaitingMonth
+                      ? "border-2 border-dashed border-slate-400 bg-slate-100/70"
+                      : isActive
+                        ? isSpikeBar
+                          ? "scale-110 border-2 border-amber-600 bg-amber-500/15 backdrop-blur-md shadow-md"
+                          : "scale-110 border-2 border-slate-800 bg-slate-900/10 backdrop-blur-md shadow-md"
+                        : isSpikeBar
+                          ? "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-amber-600 group-hover:bg-amber-500/15 group-hover:backdrop-blur-md group-hover:shadow-md"
+                          : "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-slate-800 group-hover:bg-slate-900/10 group-hover:backdrop-blur-md group-hover:shadow-md"
+                  }`}
                 >
                   {!isAwaitingMonth && (
                     <div

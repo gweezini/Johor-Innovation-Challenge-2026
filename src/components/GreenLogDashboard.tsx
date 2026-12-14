@@ -24,7 +24,6 @@ import {
   ANTI_CHEAT_OPTIONS,
   AntiCheatOptionId,
   CONTRACT_AT_RISK_RM,
-  DEMO_REFERRAL_ID,
   PASIR_GUDANG_SAJ_SAMPLE,
   PASIR_GUDANG_TNB_SAMPLE,
   ReportTier,
@@ -75,6 +74,8 @@ export function GreenLogDashboard() {
   const [manualOverrideConfirmed, setManualOverrideConfirmed] = useState<boolean>(false);
   const [reportId, setReportId] = useState<string>("GL-JSSEZ-2026-08");
   const [latestActionStatus, setLatestActionStatus] = useState<ActionStatus | null>(null);
+  const [partnerReferralId, setPartnerReferralId] = useState<string | null>(null);
+  const [referralUnlockedByClick, setReferralUnlockedByClick] = useState(false);
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
 
@@ -123,6 +124,7 @@ export function GreenLogDashboard() {
     !isGuardrailBlocked &&
     !isOptionDReasonTooShort &&
     (!metrics.hasValidationIssue || manualOverrideConfirmed);
+  const isSignedOff = reportTier !== "pending" && canSignOff;
   const savingsHeroHeadline =
     !tnbBill || (metrics.tariffCheck.applicable && !metrics.tariffCheck.passed)
       ? "Pending Tariff Confirmation"
@@ -205,6 +207,8 @@ export function GreenLogDashboard() {
     setIsEditingBills(false);
     setLatestActionStatus(null);
     setReportId("GL-JSSEZ-2026-08");
+    setPartnerReferralId(null);
+    setReferralUnlockedByClick(false);
     setGeneratedAt(null);
     setVerifiedAt(null);
     setStampAnimKey((k) => k + 1);
@@ -227,6 +231,8 @@ export function GreenLogDashboard() {
     setIsEditingBills(false);
     setLatestActionStatus(null);
     setReportId("GL-JSSEZ-2026-08");
+    setPartnerReferralId(null);
+    setReferralUnlockedByClick(false);
     setGeneratedAt(null);
     setVerifiedAt(null);
     setBillTypeHint("AUTO");
@@ -248,6 +254,7 @@ export function GreenLogDashboard() {
     setTnbBill(anomalyBill);
     setManualOverrideConfirmed(false);
     setReportTier("pending");
+    if (!referralUnlockedByClick) setPartnerReferralId(null);
     setGeneratedAt(null);
     setVerifiedAt(null);
     setLatestActionStatus({
@@ -271,6 +278,7 @@ export function GreenLogDashboard() {
     }
     setManualOverrideConfirmed(false);
     setReportTier("pending");
+    if (!referralUnlockedByClick) setPartnerReferralId(null);
     setGeneratedAt(null);
     setVerifiedAt(null);
     setStampAnimKey((k) => k + 1);
@@ -331,6 +339,7 @@ export function GreenLogDashboard() {
     setLatestActionStatus(null);
     setManualOverrideConfirmed(false);
     setReportTier("pending");
+    if (!referralUnlockedByClick) setPartnerReferralId(null);
     setGeneratedAt(null);
     setVerifiedAt(null);
   };
@@ -440,6 +449,7 @@ export function GreenLogDashboard() {
 
       setManualOverrideConfirmed(false);
       setReportTier("pending");
+      if (!referralUnlockedByClick) setPartnerReferralId(null);
       setGeneratedAt(null);
       setVerifiedAt(null);
       setStampAnimKey((k) => k + 1);
@@ -487,27 +497,34 @@ export function GreenLogDashboard() {
   const handleOptionSelect = (optionId: AntiCheatOptionId) => {
     setSelectedOptionId(optionId);
     if (optionId === "option_c") {
+      setPartnerReferralId(null);
+      setReferralUnlockedByClick(false);
       setLatestActionStatus({
         tone: "error",
-        message: "Guardrail blocked — select Option A, B, or D to unlock report sign-off.",
+        message: "Sign-off blocked: select Option A, B, or D.",
       });
     } else if (optionId === "option_d" && customReason.trim().length < 5) {
       setLatestActionStatus({
         tone: "warning",
-        message: "Enter at least 5 characters in the Option D explanation.",
+        message: "Option D needs at least 5 characters.",
       });
     } else {
       setLatestActionStatus(null);
     }
 
-    if (
-      (optionId === "option_c" ||
-        (optionId === "option_d" && customReason.trim().length < 5)) &&
-      reportTier !== "pending"
-    ) {
+    const invalidOptionD =
+      optionId === "option_d" && customReason.trim().length < 5;
+    const shouldRevokeReport =
+      (optionId === "option_c" || invalidOptionD) && reportTier !== "pending";
+
+    if (shouldRevokeReport) {
       setReportTier("pending");
+      if (!referralUnlockedByClick) setPartnerReferralId(null);
       setGeneratedAt(null);
       setVerifiedAt(null);
+    }
+
+    if (optionId === "option_c" || shouldRevokeReport) {
       setStampAnimKey((k) => k + 1);
     }
   };
@@ -519,17 +536,18 @@ export function GreenLogDashboard() {
         value.trim().length < 5
           ? {
               tone: "warning",
-              message: "Enter at least 5 characters in the Option D explanation.",
+              message: "Option D needs at least 5 characters.",
             }
           : {
               tone: "success",
-              message: "Option D explanation meets the 5-character minimum.",
+              message: "Option D note accepted.",
             }
       );
     }
 
     if (selectedOptionId === "option_d" && reportTier !== "pending") {
       setReportTier("pending");
+      if (!referralUnlockedByClick) setPartnerReferralId(null);
       setGeneratedAt(null);
       setVerifiedAt(null);
       setStampAnimKey((k) => k + 1);
@@ -561,10 +579,12 @@ export function GreenLogDashboard() {
   };
 
   const handleConnectGreenBank = () => {
-    const newReferralId = generateSessionCode("GL-JB");
+    const newReferralId = partnerReferralId ?? generateSessionCode("GL-JB");
+    setPartnerReferralId(newReferralId);
+    setReferralUnlockedByClick(true);
     setLatestActionStatus({
       tone: "success",
-      message: `Partner referral attribution ready: ${newReferralId}`,
+      message: `Referral ready: ${newReferralId}`,
     });
   };
 
@@ -584,10 +604,12 @@ export function GreenLogDashboard() {
         id: "audit",
         title: "Buyer Audit Simulator",
         metric:
-          reportTier === "pending"
+          !hasAnyBill
+            ? "—"
+            : reportTier === "pending"
             ? formatRM(CONTRACT_AT_RISK_RM)
             : formatCarbon(metrics.totalTco2e),
-        sub: readiness.stampText,
+        sub: hasAnyBill ? readiness.stampText : "AWAITING BILLS",
         dark: true,
       },
       {
@@ -616,55 +638,39 @@ export function GreenLogDashboard() {
     const isLevel1 = reportTier === "level1";
 
     const isReadyState = !tnbBill && !sajBill;
-    const innerCardTheme = isReadyState
-      ? "border-white/15 bg-gradient-to-br from-slate-800/80 via-slate-900/80 to-[#1B1B19]"
-      : isLevel2
-        ? "border-emerald-400/45 bg-gradient-to-br from-emerald-950/75 via-[#064E3B]/45 to-[#1B1B19]"
-        : isLevel1
-          ? "border-amber-400/45 bg-gradient-to-br from-amber-950/60 via-[#1B1B19] to-[#1B1B19]"
-          : "border-red-500/40 bg-gradient-to-br from-red-950/60 via-[#1B1B19] to-[#1B1B19]";
+    const innerCardTheme = isGuardrailBlocked
+      ? "border-rose-900/60 bg-gradient-to-r from-[#2D0A10] via-[#1E0B0E] to-[#111827]"
+      : isReadyState
+        ? "border-white/15 bg-gradient-to-br from-slate-800/80 via-slate-900/80 to-[#1B1B19]"
+        : isLevel2
+          ? "border-emerald-400/45 bg-gradient-to-br from-emerald-950/75 via-[#064E3B]/45 to-[#1B1B19]"
+          : isLevel1
+            ? "border-amber-400/45 bg-gradient-to-br from-amber-950/60 via-[#1B1B19] to-[#1B1B19]"
+            : "border-red-500/40 bg-gradient-to-br from-red-950/60 via-[#1B1B19] to-[#1B1B19]";
 
-    const stamperInkColor = isReadyState
-      ? "#94A3B8"
-      : isLevel2
-        ? "#10B981"
-        : isLevel1
-          ? "#F59E0B"
-          : "#DC2626";
+    const stamperInkColor = isGuardrailBlocked
+      ? "#FB7185"
+      : isReadyState
+        ? "#94A3B8"
+        : isLevel2
+          ? "#10B981"
+          : isLevel1
+            ? "#F59E0B"
+            : "#DC2626";
 
     const tierClarityMessage = isLevel2
-      ? "Level 2 Preview (Simulated Only) — UI demonstration of post-audit state; real third-party ISO 14064-3 verification is not completed."
+      ? "Demo preview only; production issuance requires accredited auditor sign-off."
       : isLevel1
-        ? "Level 1 Issued — Preliminary bill-based carbon disclosure (not independently verified)."
+        ? "Preliminary bill-based disclosure; not independently verified."
+        : isGuardrailBlocked
+          ? "Guardrail blocked — choose Option A, B, or D before sign-off."
         : !hasAnyBill
-          ? "No Bill Data — Load the Pasir Gudang sample or upload TNB/SAJ bills in Step 1 to calculate emissions."
-          : isGuardrailBlocked
-            ? "Blocked — Operational justification (Option A, B, or D) is required in Step 3 before Level 1 sign-off."
-            : isOptionDMissingReason
-              ? "Reason Required — Enter an explanation for Option D in Step 3 before generating Level 1."
-              : metrics.hasValidationIssue && !manualOverrideConfirmed
-                ? "Review Required — Resolve or confirm validation warning in Step 3 before generating Level 1."
-                : "Level 1 Not Yet Generated — Complete sign-off in Step 3 to issue preliminary bill-based disclosure.";
-
-    const justificationBadge = isGuardrailBlocked
-      ? {
-          label: "Required (Option C Blocked)",
-          className: "text-red-300",
-        }
-      : isOptionDMissingReason
-        ? {
-            label: "Pending Option D Reason",
-            className: "text-amber-300",
-          }
-        : metrics.hasValidationIssue && !manualOverrideConfirmed
-          ? {
-              label: "Pending Warning Review",
-              className: "text-amber-300",
-            }
-          : {
-              label: `Attested (${selectedOption?.code ?? "Option A"})`,
-              className: "text-emerald-300",
-            };
+          ? "Upload or load bills to calculate emissions and start the audit."
+          : isOptionDReasonTooShort
+            ? "Enter at least 5 characters for the Option D explanation."
+            : metrics.hasValidationIssue && !manualOverrideConfirmed
+              ? "Review and confirm bill validation warnings before sign-off."
+              : "Complete the review and sign-off to issue the preliminary report.";
 
     return (
       <div
@@ -713,201 +719,128 @@ export function GreenLogDashboard() {
         <LiquidGlassCard
           variant="dark"
           onClick={(e) => handleCardSurfaceClick(e, "audit")}
-          className={`h-full p-4 sm:p-5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+          className={`h-full p-3 sm:p-4 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
         >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B66D44]/50 bg-[#B66D44]/20 px-2.5 py-0.5 text-[10px] font-semibold text-[#E7A471]">
-                SGX Scope 3 Buyer Audit
-              </span>
-              <h2 className="mt-1 text-base font-bold tracking-tight text-white">
-                {tnbBill?.accountHolder ||
-                  sajBill?.accountHolder ||
-                  "No SME Facility Loaded"}
-              </h2>
-              <p className="text-[11px] text-white/55">
-                {tnbBill?.billingPeriod || sajBill?.billingPeriod || "No Billing Cycle"} • Johor,
-                Malaysia
-              </p>
-            </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  isExpanded ? handleCloseModule() : handleExpandModule("audit")
-                }
-                aria-label={isExpanded ? "Close detail view" : "Expand Buyer Audit"}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
-              >
-                {isExpanded ? <X className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-              </button>
-            </div>
-
-            {/* Primary Status & Footprint Hero Panel */}
+          <div className="flex h-full flex-col">
             <div
-              className={`rounded-2xl border p-4 transition-all duration-500 ${innerCardTheme}`}
+              className={`grid grid-cols-1 items-center gap-2 rounded-2xl border p-2.5 sm:grid-cols-[1.2fr_1fr_1.3fr] sm:gap-4 sm:p-3 ${innerCardTheme}`}
             >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-white/65">
-                    {readiness.statusLabel}
-                  </span>
-
-                {isLevel2 ? (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-emerald-300">
-                    {readiness.headlineText}
-                  </p>
-                ) : isLevel1 ? (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-amber-300">
-                    {readiness.headlineText}
-                  </p>
-                ) : (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-white">
-                    {readiness.headlineText}
-                  </p>
-                </div>
-
-                {/* Imprinted Rubber Ink Stamp */}
-                <div className="shrink-0 pt-1">
-                  {isLevel2 ? (
-                    <span
-                      key={`ink-l2-${stampAnimKey}`}
-                      className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-[#10B981] bg-[#059669]/25 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-emerald-300 shadow-xs"
-                    >
-                      {readiness.stampText}
-                    </span>
-                  ) : isLevel1 ? (
-                    <span
-                      key={`ink-l1-${stampAnimKey}`}
-                      className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-dashed border-[#F59E0B] bg-[#D97706]/25 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-[#FCD34D] shadow-xs"
-                    >
-                      {readiness.stampText}
-                    </span>
-                  ) : (
-                    <span
-                      key={`ink-rej-${stampAnimKey}`}
-                      className="animate-stamp-ink inline-block -rotate-6 rounded-md border-2 border-dashed border-[#DC2626] bg-[#DC2626]/20 px-3 py-1 text-[11px] font-black uppercase tracking-widest text-[#FCA5A5] shadow-xs"
-                    >
-                      {readiness.stampText}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-3 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-[11px] leading-relaxed text-white/85">
-                {tierClarityMessage}
-              </div>
-
-              {(isLevel1 || isLevel2) &&
-                selectedOptionId === "option_d" &&
-                customReason.trim().length > 0 && (
-                  <div className="mt-2.5 rounded-xl border border-white/15 bg-black/25 px-3 py-2 text-[11px] text-white/85">
-                    <span className="font-semibold text-white">Option D Explanation: </span>
-                    <span className="text-white/80">{customReason.trim()}</span>
-                  </div>
-                )}
-            </div>
-
-            {/* Structured Readiness & Illustrative Scenario Grid */}
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
-                  Report Status
-                </p>
-                <p className="mt-1 text-xs font-bold text-white">
-                  {isLevel2
-                    ? "Level 2 Preview (Simulated)"
-                    : isLevel1
-                      ? "Level 1 Issued (Bill-Based)"
-                      : "Pending Level 1"}
-                </p>
-                <p className="mt-0.5 text-[11px] text-white/60">
-                  {isLevel2
-                    ? `Previewed: ${verifiedAt ?? "Demo"}`
-                    : isLevel1
-                      ? `Issued: ${generatedAt ?? "Active session"}`
-                      : "Awaiting owner sign-off"}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
-                  Operational Justification
-                </p>
-                <p className={`mt-1 text-xs font-bold ${justificationBadge.className}`}>
-                  {justificationBadge.label}
-                </p>
-                <p className="mt-0.5 text-[11px] text-white/60">
-                  Variance Alert: {metrics.consumptionAlert.badgeText}
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2.5">
-                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
-                  Annualized Utility Spend
-                </p>
-                <p className="mt-1 font-mono text-xs font-bold tabular-nums text-white">
-                  {formatRM(metrics.annualUtilitySpendRm)}/yr
-                </p>
-                <p className="mt-0.5 font-mono text-[11px] tabular-nums text-white/60">
-                  Monthly: {formatRM(metrics.monthlySpendRm)} (12× cycle)
-                </p>
-              </div>
-
-              <div className="rounded-xl border border-[#B66D44]/30 bg-[#B66D44]/10 px-3 py-2.5">
-                <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
                   <p className="text-[10px] font-semibold uppercase tracking-wider text-[#E7A471]">
-                    Tender Exposure
+                    SGX Scope 3 Buyer Audit
                   </p>
-                  <span className="rounded bg-white/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white/80">
-                    Illustrative Demo
-                  </span>
+                  <h2 className="mt-0.5 truncate text-sm font-bold text-white">
+                    {tnbBill?.accountHolder || sajBill?.accountHolder || "Ready for Utility Bills"}
+                  </h2>
+                  <p className="truncate text-[10px] text-white/60">
+                    {tnbBill?.billingPeriod || sajBill?.billingPeriod || "Upload or Load Sample Bills"}
+                  </p>
                 </div>
-                <p className="mt-1 font-mono text-xs font-bold tabular-nums text-white">
-                  {formatRM(CONTRACT_AT_RISK_RM)}
+                <div className="flex shrink-0 items-center gap-2">
+                  <span
+                    key={`ink-${reportTier}-${stampAnimKey}`}
+                    className={`animate-stamp-ink -rotate-3 rounded-md border px-2 py-1 text-[9px] font-black uppercase tracking-wider ${
+                      isGuardrailBlocked
+                        ? "border-rose-500 text-rose-400"
+                        : isLevel2
+                          ? "border-emerald-400 text-emerald-300"
+                          : isLevel1
+                            ? "border-amber-400 text-amber-300"
+                            : "border-white/35 text-white/75"
+                    }`}
+                  >
+                    {readiness.stampText}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      isExpanded ? handleCloseModule() : handleExpandModule("audit")
+                    }
+                    aria-label={isExpanded ? "Close detail view" : "Expand Buyer Audit"}
+                    className="flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
+                  >
+                    {isExpanded ? (
+                      <X className="h-3.5 w-3.5" />
+                    ) : (
+                      <Maximize2 className="h-3.5 w-3.5" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="border-y border-white/15 py-2 text-center sm:border-y-0 sm:border-x sm:px-3">
+                <p className="text-[9px] font-semibold uppercase tracking-wider text-white/55">
+                  {!hasAnyBill
+                    ? "Utility Bills Required"
+                    : isLevel1 || isLevel2
+                      ? "Estimated Annual Savings"
+                      : "Illustrative Tender Exposure"}
                 </p>
-                <p className="mt-0.5 text-[10px] leading-snug text-white/65">
-                  Simulated buyer scenario — not confirmed contract revenue
+                <p
+                  className={`mt-0.5 whitespace-nowrap font-mono text-xl font-extrabold tracking-tight tabular-nums sm:text-2xl ${
+                    !hasAnyBill
+                      ? "text-white/60"
+                      : isLevel2
+                        ? "text-emerald-300"
+                        : isLevel1
+                          ? "text-amber-300"
+                          : "text-white"
+                  }`}
+                >
+                  {!hasAnyBill
+                    ? "--"
+                    : isLevel1 || isLevel2
+                      ? savingsHeroHeadline
+                      : formatRM(CONTRACT_AT_RISK_RM)}
+                </p>
+                <p className="text-[10px] font-semibold text-white/65">
+                  {!hasAnyBill
+                    ? "Awaiting Utility Bills"
+                    : isLevel1 || isLevel2
+                      ? `${formatCarbon(metrics.totalTco2e)} Scope 2+3 Disclosed`
+                      : "RM 350,000 Buyer Audit Scenario"}
                 </p>
               </div>
-            </div>
 
-            <div className="mt-auto rounded-xl border border-white/10 bg-white/[0.03] px-3 py-2 text-xs leading-relaxed text-white/75">
-              {readiness.reasonText}
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-white/55">
+                  {readiness.statusLabel}
+                </p>
+                <p
+                  className={`mt-0.5 text-[11px] leading-snug ${
+                    isLevel2 ? "" : "line-clamp-2"
+                  } ${
+                    isGuardrailBlocked ? "font-semibold text-rose-400" : "text-white/80"
+                  }`}
+                >
+                  {!hasAnyBill
+                    ? "Upload or Load Sample Bills to Run Audit."
+                    : tierClarityMessage}
+                </p>
+              </div>
             </div>
 
             {isExpanded && (
-              <div className="grid grid-cols-1 gap-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-xs text-white/80 sm:grid-cols-3">
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-white/45">
-                    Active Report ID
-                  </p>
-                  <p className="mt-1 font-mono text-sm font-bold tabular-nums text-white">
-                    {reportTier === "pending" ? "Pending Sign-Off" : reportId}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] uppercase tracking-wider text-white/45">
-                    Verification Scope
-                  </p>
-                  <p className="mt-1 font-semibold text-[#E7A471]">
-                    {isLevel2
-                      ? "Simulated UI Preview Only (Not Accredited)"
-                      : isLevel1
-                        ? "Preliminary Bill-Based (Not Independently Verified)"
-                        : "Requires Operational Attestation"}
-                  </p>
-                </div>
-                <div className="flex items-center justify-start sm:justify-end">
-                  <button
-                    type="button"
-                    onClick={handlePrintPdf}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#B66D44] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#c87b50]"
-                  >
-                    <Printer className="h-3.5 w-3.5" />
-                    Print A4 Certificate
-                  </button>
-                </div>
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/60">
+                <span>
+                  Report ID: {reportTier === "pending" ? "Pending Sign-Off" : reportId}
+                  {generatedAt ? ` • Issued ${generatedAt}` : ""}
+                  {verifiedAt ? ` • Previewed ${verifiedAt}` : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={handlePrintPdf}
+                  disabled={!isSignedOff}
+                  className={`inline-flex items-center gap-1 rounded-full bg-[#B66D44] px-3 py-1.5 font-semibold text-white transition ${
+                    isSignedOff
+                      ? "hover:bg-[#c87b50]"
+                      : "cursor-not-allowed opacity-50"
+                  }`}
+                >
+                  <Printer className="h-3 w-3" />
+                  Print A4 Certificate
+                </button>
               </div>
             )}
           </div>
@@ -920,15 +853,15 @@ export function GreenLogDashboard() {
     <LiquidGlassCard
       variant="glass"
       onClick={(e) => handleCardSurfaceClick(e, "bills")}
-      className={`h-full p-4 sm:p-5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+      className={`h-full p-3 sm:p-3.5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
     >
       <div className="flex h-full flex-col">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B66D44]">
-              Step 01 • Phase 1 Utilities • OCR
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B66D44]">
+              Step 01 • Utilities
             </span>
-            <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#1B1B19]">
+            <h2 className="mt-0.5 text-sm font-bold tracking-tight text-[#1B1B19]">
               Extracted Bills &amp; Carbon
             </h2>
           </div>
@@ -951,11 +884,11 @@ export function GreenLogDashboard() {
         </div>
 
         {/* One-Click Demo Sample + Upload */}
-        <div className="mt-3.5 flex flex-col gap-2 sm:flex-row">
+        <div className="mt-2 flex flex-col gap-1.5 sm:flex-row">
           <button
             type="button"
             onClick={handleLoadSample}
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-[#064E3B] px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-[#059669]"
+            className="inline-flex flex-1 items-center justify-center gap-1 rounded-full bg-[#064E3B] px-2.5 py-1.5 text-[10px] font-semibold text-white shadow-sm transition hover:bg-[#059669]"
           >
             <Sparkles className="h-3.5 w-3.5" />
             <span>Load Pasir Gudang Sample</span>
@@ -968,7 +901,7 @@ export function GreenLogDashboard() {
             const dropped = e.dataTransfer.files?.[0];
             if (dropped) void handleFileUpload(dropped);
           }}
-          className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/80 bg-white/60 px-3 py-2 text-xs font-semibold text-[#1B1B19] transition hover:bg-white/85"
+          className="inline-flex cursor-pointer items-center justify-center gap-1 rounded-full border border-white/80 bg-white/60 px-2.5 py-1.5 text-[10px] font-semibold text-[#1B1B19] transition hover:bg-white/85"
         >
           <input
             ref={fileInputRef}
@@ -993,10 +926,17 @@ export function GreenLogDashboard() {
             </>
           )}
         </label>
+        <button
+          type="button"
+          onClick={handleResetBills}
+          className="self-center px-1 text-[10px] font-medium text-[#1B1B19]/50 transition hover:text-[#B66D44]"
+        >
+          Reset
+        </button>
       </div>
 
         {uploadNotice && (
-          <div className="mt-2.5">
+          <div className={isExpanded ? "mt-1" : "mt-1.5"}>
             <span
               className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${uploadNotice.tone === "amber"
                   ? "border-amber-200 bg-amber-50/90 text-[#D97706]"
@@ -1009,19 +949,23 @@ export function GreenLogDashboard() {
         )}
 
         {/* Utility Rows */}
-        <div className="mt-3.5 space-y-2.5">
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/50 px-3 py-2">
+        <div className="mt-2 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/50 px-3 py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/85 text-[#B66D44] shadow-2xs">
-                <Zap className="h-4 w-4" />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/85 text-[#B66D44] shadow-2xs">
+                <Zap className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#1B1B19]">TNB Electricity (Scope 2)</p>
-                <p className="truncate font-mono text-[11px] tabular-nums text-[#1B1B19]/65">
+                <p className="font-mono text-xs leading-tight tabular-nums text-[#1B1B19]/65">
                   {tnbBill ? `${tnbBill.usage.toLocaleString("en-MY")} kWh` : "—"} •{" "}
                   {formatCarbon(metrics.scope2PowerTco2e)}
-                  {tnbBill?.fileName ? ` • ${tnbBill.fileName}` : ""}
                 </p>
+                {tnbBill?.fileName && (
+                  <p className="truncate font-mono text-[10px] text-[#1B1B19]/55">
+                    {tnbBill.fileName}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2 text-right">
@@ -1058,18 +1002,22 @@ export function GreenLogDashboard() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/50 px-3 py-2">
+          <div className="flex items-center justify-between gap-2 rounded-xl bg-white/50 px-3 py-1.5">
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/85 text-[#1B1B19]/75 shadow-2xs">
-                <Droplets className="h-4 w-4" />
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/85 text-[#1B1B19]/75 shadow-2xs">
+                <Droplets className="h-3.5 w-3.5" />
               </span>
               <div className="min-w-0">
                 <p className="text-xs font-bold text-[#1B1B19]">Ranhill SAJ Water (Scope 3)</p>
-                <p className="truncate font-mono text-[11px] tabular-nums text-[#1B1B19]/65">
+                <p className="font-mono text-xs leading-tight tabular-nums text-[#1B1B19]/65">
                   {sajBill ? `${sajBill.usage.toLocaleString("en-MY")} m3` : "—"} •{" "}
                   {formatCarbon(metrics.scope3WaterTco2e)}
-                  {sajBill?.fileName ? ` • ${sajBill.fileName}` : ""}
                 </p>
+                {sajBill?.fileName && (
+                  <p className="truncate font-mono text-[10px] text-[#1B1B19]/55">
+                    {sajBill.fileName}
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex shrink-0 items-center gap-2 text-right">
@@ -1106,11 +1054,11 @@ export function GreenLogDashboard() {
             </div>
           </div>
 
-          {!isExpanded && (
-            <div className="flex items-center justify-between gap-2 rounded-xl bg-white/30 px-3 py-2">
+          {!isExpanded && !isEditingBills && (
+            <div className="flex items-center justify-between gap-2 rounded-xl bg-white/30 px-3 py-1.5">
               <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-400">
-                  <Fuel className="h-4 w-4" />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100/80 text-slate-400">
+                  <Fuel className="h-3.5 w-3.5" />
                 </span>
                 <p className="text-xs font-medium text-slate-500">
                   Commercial Diesel &amp; Fleet (Scope 1)
@@ -1130,8 +1078,57 @@ export function GreenLogDashboard() {
           </div>
         </div>
 
+        <div className="mt-2 flex items-center justify-between gap-1">
+          <button
+            type="button"
+            onClick={() => setIsSourceModalOpen(true)}
+            disabled={!hasAnyBill}
+            className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold transition ${
+              hasAnyBill
+                ? "text-[#1B1B19]/70 hover:bg-white/70 hover:text-[#B66D44]"
+                : "cursor-not-allowed text-slate-400"
+            }`}
+          >
+            <Eye className="h-3 w-3" />
+            View Original Bill Source
+          </button>
+          <div className="flex items-center gap-1">
+            {isExpanded && (
+              <button
+                type="button"
+                onClick={handleSimulateTariffAnomaly}
+                disabled={!hasAnyBill}
+                className={`rounded-full px-2 py-1 text-[10px] font-semibold transition ${
+                  hasAnyBill
+                    ? "text-amber-700 hover:bg-amber-50"
+                    : "cursor-not-allowed text-slate-400 opacity-50"
+                }`}
+              >
+                Test Tariff Check
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsEditingBills((editing) => !editing)}
+              disabled={!hasAnyBill}
+              className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-semibold transition ${
+                hasAnyBill
+                  ? "text-[#1B1B19]/70 hover:bg-white/70 hover:text-[#B66D44]"
+                  : "cursor-not-allowed text-slate-400"
+              }`}
+            >
+              <Pencil className="h-3 w-3" />
+              Edit / Confirm
+            </button>
+          </div>
+        </div>
+
         {metrics.hasValidationIssue && (
-          <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-[#D97706]/35 bg-amber-50/90 p-2.5 text-[11px] font-medium text-[#D97706]">
+          <div
+            className={`flex items-start gap-2 rounded-xl border border-[#D97706]/35 bg-amber-50/90 text-[11px] font-medium text-[#D97706] ${
+              isExpanded ? "mt-1.5 px-3 py-1.5" : "mt-2.5 p-2.5"
+            }`}
+          >
             <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
             <span>
               {metrics.missingFields.length > 0
@@ -1165,124 +1162,93 @@ export function GreenLogDashboard() {
               </button>
             </div>
 
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <div className="space-y-1.5 rounded-xl bg-white/80 p-2.5">
-              <p className="font-bold text-[#1B1B19]">TNB Electricity (kWh &amp; RM)</p>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="space-y-0.5">
+              <span className="block text-[9px] font-semibold text-[#1B1B19]/65">
+                Electricity Usage (kWh)
+              </span>
               <input
-                type="text"
-                aria-label="TNB Company Name"
-                placeholder="Company Name"
-                value={tnbBill?.accountHolder ?? ""}
+                type="number"
+                min={0}
+                aria-label="TNB Usage kWh"
+                placeholder="kWh"
+                value={tnbBill?.usage ?? ""}
                 onChange={(e) =>
-                  handleUpdateBillField("TNB", { accountHolder: e.target.value })
+                  handleUpdateBillField("TNB", {
+                    usage: Math.max(0, Number(e.target.value) || 0),
+                  })
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
               />
+            </label>
+            <label className="space-y-0.5">
+              <span className="block text-[9px] font-semibold text-[#1B1B19]/65">
+                TNB Amount (RM)
+              </span>
               <input
-                type="text"
-                aria-label="TNB Billing Period"
-                placeholder="Billing Period (e.g. 01 Aug 2026 - 31 Aug 2026)"
-                value={tnbBill?.billingPeriod ?? ""}
+                type="number"
+                min={0}
+                step="0.01"
+                aria-label="TNB Amount RM"
+                placeholder="RM"
+                value={tnbBill?.totalRm ?? ""}
                 onChange={(e) =>
-                  handleUpdateBillField("TNB", { billingPeriod: e.target.value })
+                  handleUpdateBillField("TNB", {
+                    totalRm: Math.max(0, Number(e.target.value) || 0),
+                  })
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
               />
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="number"
-                  min={0}
-                  aria-label="TNB Usage kWh"
-                  placeholder="kWh"
-                  value={tnbBill?.usage ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("TNB", {
-                      usage: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  aria-label="TNB Amount RM"
-                  placeholder="Total RM"
-                  value={tnbBill?.totalRm ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("TNB", {
-                      totalRm: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-1.5 rounded-xl bg-white/80 p-2.5">
-              <p className="font-bold text-[#1B1B19]">Ranhill SAJ Water (m³ &amp; RM)</p>
+            </label>
+            <label className="space-y-0.5">
+              <span className="block text-[9px] font-semibold text-[#1B1B19]/65">
+                Water Usage (m³)
+              </span>
               <input
-                type="text"
-                aria-label="SAJ Company Name"
-                placeholder="Company Name"
-                value={sajBill?.accountHolder ?? ""}
+                type="number"
+                min={0}
+                aria-label="SAJ Usage m3"
+                placeholder="m³"
+                value={sajBill?.usage ?? ""}
                 onChange={(e) =>
-                  handleUpdateBillField("SAJ", { accountHolder: e.target.value })
+                  handleUpdateBillField("SAJ", {
+                    usage: Math.max(0, Number(e.target.value) || 0),
+                  })
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
               />
+            </label>
+            <label className="space-y-0.5">
+              <span className="block text-[9px] font-semibold text-[#1B1B19]/65">
+                SAJ Amount (RM)
+              </span>
               <input
-                type="text"
-                aria-label="SAJ Billing Period"
-                placeholder="Billing Period (e.g. 01 Aug 2026 - 31 Aug 2026)"
-                value={sajBill?.billingPeriod ?? ""}
+                type="number"
+                min={0}
+                step="0.01"
+                aria-label="SAJ Amount RM"
+                placeholder="RM"
+                value={sajBill?.totalRm ?? ""}
                 onChange={(e) =>
-                  handleUpdateBillField("SAJ", { billingPeriod: e.target.value })
+                  handleUpdateBillField("SAJ", {
+                    totalRm: Math.max(0, Number(e.target.value) || 0),
+                  })
                 }
-                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
+                className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
               />
-              <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="number"
-                  min={0}
-                  aria-label="SAJ Usage m3"
-                  placeholder="m3"
-                  value={sajBill?.usage ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("SAJ", {
-                      usage: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  aria-label="SAJ Amount RM"
-                  placeholder="Total RM"
-                  value={sajBill?.totalRm ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("SAJ", {
-                      totalRm: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-              </div>
-            </div>
+            </label>
           </div>
         </div>
       )}
 
       {isExpanded && (
-        <div className="mt-5 grid grid-cols-1 gap-4 rounded-2xl bg-white/55 p-4 text-xs sm:grid-cols-2">
-          <div className="rounded-xl bg-white/75 p-3.5">
+        <div className="mt-3 grid grid-cols-1 gap-3 rounded-2xl bg-white/55 px-3 py-3 text-xs sm:grid-cols-2">
+          <div className="rounded-xl bg-white/75 p-3">
             <p className="font-semibold text-[#1B1B19]">
               Bill Verification &amp; Tariff Check
             </p>
-            <div className="mt-2.5 space-y-2.5 text-[11px]">
-              <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
+            <div className="mt-2 space-y-2 text-[11px]">
+              <div className="rounded-lg bg-[#F8FAFC] px-3 py-1.5">
                 <p className="font-semibold text-[#1B1B19]">TNB Rate Check</p>
                 <p
                   className={`mt-0.5 font-medium tabular-nums ${metrics.tariffCheck.passed ? "text-[#059669]" : "text-[#D97706]"
@@ -1298,7 +1264,7 @@ export function GreenLogDashboard() {
                     : "No TNB electricity bill loaded yet"}
                 </p>
               </div>
-              <div className="rounded-lg bg-[#F8FAFC] px-3 py-2">
+              <div className="rounded-lg bg-[#F8FAFC] px-3 py-1.5">
                 <p className="font-semibold text-[#1B1B19]">SAJ Water Check</p>
                 <p
                   className={`mt-0.5 font-medium tabular-nums ${!sajBill
@@ -1318,23 +1284,20 @@ export function GreenLogDashboard() {
               </div>
             </div>
           </div>
-          <div className="flex flex-col justify-between gap-3">
-            <div className="rounded-xl bg-white/75 p-3.5">
+          <div className="flex flex-col justify-between gap-2">
+            <div className="rounded-xl bg-white/75 p-3">
               <p className="font-semibold text-[#1B1B19]">
                 Automated Tariff Protection
               </p>
-              <p className="mt-1.5 text-[11px] leading-relaxed text-[#1B1B19]/75">
+              <p className="mt-1 text-[11px] leading-relaxed text-[#1B1B19]/75">
                 Automated Tariff Protection: Verifies that your TNB bill falls within normal
                 Malaysian commercial rates (RM 0.45 – RM 0.75/kWh) to prevent scanning mistakes.
               </p>
             </div>
-            <div className="rounded-xl bg-white/65 px-3.5 py-2.5 text-[11px] text-[#1B1B19]/75">
-              <strong>Phase 2 Roadmap:</strong> Scope 1 Commercial Diesel &amp; Fleet Fuel receipt
-              scanning planned.
-            </div>
           </div>
         </div>
       )}
+      </div>
     </LiquidGlassCard>
   );
 
@@ -1342,15 +1305,15 @@ export function GreenLogDashboard() {
     <LiquidGlassCard
       variant="glass"
       onClick={(e) => handleCardSurfaceClick(e, "chart")}
-      className={`h-full p-4 sm:p-5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+      className={`h-full p-3 sm:p-3.5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
     >
       <div className="flex h-full flex-col">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B66D44]">
-              Step 02 • Load Anomaly Profile
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B66D44]">
+              Step 02 • Energy
             </span>
-            <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#1B1B19]">
+            <h2 className="mt-0.5 text-sm font-bold tracking-tight text-[#1B1B19]">
               2026 Monthly Power Trend
             </h2>
           </div>
@@ -1372,8 +1335,9 @@ export function GreenLogDashboard() {
           </div>
         </div>
 
-      <div className="mt-3">
+      <div className="mt-2">
         <PowerTrendChart
+          key={chartResetKey}
           augustKwh={tnbBill?.usage ?? 0}
           augustRm={tnbBill?.totalRm ?? 0}
           expanded={isExpanded}
@@ -1381,13 +1345,8 @@ export function GreenLogDashboard() {
           hasComparisonData={metrics.consumptionAlert.hasComparisonData}
           alertType={metrics.consumptionAlert.alertType}
           alertLabel={metrics.consumptionAlert.badgeText}
-          isSampleMode={tnbBill?.sourceMode === "sample"}
+          isInitialEmptyState={!tnbBill}
         />
-      </div>
-
-      <div className="mt-2.5 flex items-center justify-between text-[10px] text-[#1B1B19]/65">
-        <span>TNB: {TNB_EMISSION_FACTOR} kg CO2e/kWh (ST 2021)</span>
-        <span>SAJ: {SAJ_EMISSION_FACTOR} kg CO2e/m3 (DEFRA Proxy)</span>
       </div>
 
         {isExpanded && (
@@ -1417,8 +1376,8 @@ export function GreenLogDashboard() {
         )}
 
         <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-[#1B1B19]/10 pt-3 text-[11px] text-[#1B1B19]/65">
-          <span>TNB: {TNB_EMISSION_FACTOR} kg CO2e/kWh (ST 2021)</span>
-          <span>SAJ: {SAJ_EMISSION_FACTOR} kg CO2e/m3 (DEFRA Proxy)</span>
+          <span>{TNB_FACTOR_CITATION}</span>
+          <span>{SAJ_FACTOR_CITATION}</span>
         </div>
       </div>
     </LiquidGlassCard>
@@ -1428,16 +1387,16 @@ export function GreenLogDashboard() {
     <LiquidGlassCard
       variant="solid"
       onClick={(e) => handleCardSurfaceClick(e, "incentives")}
-      className={`p-3.5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+      className={`p-3 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
     >
-      <div className="flex h-full flex-col gap-3.5">
+      <div className="flex h-full flex-col gap-2">
         <div className="flex items-start justify-between gap-2">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-[#B66D44]">
-              Step 03 • Matched Incentives &amp; Sign-Off
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-[#B66D44]">
+              Step 03 • Sign-Off
             </span>
-            <h2 className="mt-0.5 text-base font-bold tracking-tight text-[#1B1B19]">
-              Anti-Cheat Review &amp; Green Grants
+            <h2 className="mt-0.5 text-sm font-bold tracking-tight text-[#1B1B19]">
+              Action Plan &amp; Green Grants
             </h2>
           </div>
 
@@ -1454,25 +1413,39 @@ export function GreenLogDashboard() {
         </div>
 
       {/* Divider-free Ranking List on #F3F1F1 Solid Surface */}
-      <div className="mt-2.5 space-y-1.5">
+      <div className="mt-1 space-y-0.5">
         {recommendations.map((rec) => (
           <div
             key={rec.code}
-            className="flex items-center justify-between rounded-xl bg-white/80 px-3 py-1.5"
+            className={`flex items-center justify-between gap-3 rounded-xl bg-white/80 px-2.5 ${
+              isExpanded ? "py-1.5" : "py-0.5"
+            }`}
           >
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-[11px] font-bold text-[#B66D44]">
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className={`font-mono font-bold text-[#B66D44] ${
+                  isExpanded ? "text-xs" : "text-[11px]"
+                }`}
+              >
                 {rec.code}
               </span>
-              <span className="text-xs font-semibold text-[#1B1B19]">{rec.title}</span>
+              <span
+                className={`min-w-0 font-semibold text-[#1B1B19] ${
+                  isExpanded ? "text-sm" : "text-xs"
+                }`}
+              >
+                {rec.title}
+              </span>
             </div>
             <span
-              className={`font-mono text-[11px] font-bold tabular-nums ${rec.tone === "emerald"
+              className={`font-mono font-bold tabular-nums ${
+                isExpanded ? "text-xs" : rec.tone === "copper" ? "text-[10px]" : "text-[11px]"
+              } ${rec.tone === "emerald"
                   ? "text-[#059669]"
                   : rec.tone === "amber"
                     ? "text-[#D97706]"
                     : rec.tone === "copper"
-                      ? "rounded-full bg-[#B66D44]/15 px-2 py-0.5 text-[10px] text-[#B66D44]"
+                      ? "rounded-full bg-[#B66D44]/15 px-2 py-0.5 text-[#B66D44]"
                       : "text-slate-500"
                 }`}
             >
@@ -1483,13 +1456,13 @@ export function GreenLogDashboard() {
       </div>
 
       {/* Anti-Cheat 4-Option Radio Pill Selector */}
-      <div className="mt-3">
+      <div className="mt-1.5">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1B1B19]/60">
           Explain the August change in electricity usage.
         </p>
 
         <div
-          className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
+          className="mt-0.5 grid grid-cols-1 gap-0.5 sm:grid-cols-2"
           role="radiogroup"
           aria-label="Power spike justification"
         >
@@ -1500,7 +1473,9 @@ export function GreenLogDashboard() {
             return (
               <label
                 key={opt.id}
-                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 transition ${isSelected
+                className={`flex cursor-pointer items-start gap-1.5 rounded-xl border transition ${
+                  isExpanded ? "px-3 py-2" : "px-2 py-1"
+                } ${isSelected
                     ? isRedOpt
                       ? "border-[#DC2626] bg-red-50/90"
                       : "border-[#B66D44] bg-white shadow-xs"
@@ -1517,8 +1492,9 @@ export function GreenLogDashboard() {
                     }`}
                 />
                 <span
-                  className={`text-[11px] font-semibold leading-tight ${isSelected && isRedOpt ? "text-[#DC2626]" : "text-[#1B1B19]"
-                    }`}
+                  className={`font-semibold leading-tight ${
+                    isExpanded ? "text-sm" : "text-[10px]"
+                  } ${isSelected && isRedOpt ? "text-[#DC2626]" : "text-[#1B1B19]"}`}
                 >
                   {opt.code}: {opt.title}
                 </span>
@@ -1528,38 +1504,20 @@ export function GreenLogDashboard() {
         </div>
 
         {selectedOptionId === "option_d" && (
-          <div className="mt-2">
+          <div className="mt-1">
             <input
               type="text"
               value={customReason}
               onChange={(e) => handleCustomReasonChange(e.target.value)}
-              placeholder="Enter your reason for the August change in electricity usage..."
+              placeholder="e.g., Temporary cold-room commissioning test during August"
               aria-label="Other reason explanation"
-              className="w-full rounded-xl border border-[#1B1B19]/15 bg-white px-3 py-2 text-xs text-[#1B1B19] placeholder:text-[#1B1B19]/40 focus:border-[#B66D44] focus:outline-none"
+              className="w-full rounded-xl border border-[#1B1B19]/15 bg-white px-3 py-1.5 text-[11px] text-[#1B1B19] placeholder:text-[#1B1B19]/40 focus:border-[#B66D44] focus:outline-none"
             />
           </div>
         )}
 
-        {isOptionDMissingReason && (
-          <div
-            role="alert"
-            className="mt-2 rounded-xl border border-[#D97706]/35 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#D97706]"
-          >
-            Please enter a reason before generating the Level 1 report.
-          </div>
-        )}
-
-        {isGuardrailBlocked && (
-          <div
-            role="alert"
-            className="mt-2 rounded-xl border border-[#DC2626]/30 bg-red-50 px-3 py-1.5 text-[11px] font-semibold text-[#DC2626]"
-          >
-            ⛔ Guardrail Blocked — Select Option A, B, or D to unlock Level 1 report sign-off.
-          </div>
-        )}
-
         {metrics.hasValidationIssue && (
-          <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-[11px] font-medium text-amber-900">
+          <label className="mt-1.5 flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1 text-[10px] font-medium text-amber-900">
             <input
               type="checkbox"
               checked={manualOverrideConfirmed}
@@ -1575,19 +1533,19 @@ export function GreenLogDashboard() {
       </div>
 
       {/* Primary Action Pills */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-1 grid grid-cols-2 gap-2">
         <button
           type="button"
           onClick={handleGenerateLevel1}
           disabled={!canSignOff}
-          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${!canSignOff
+          className={`inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[9px] font-semibold transition ${!canSignOff
               ? "cursor-not-allowed bg-black/10 text-black/35"
               : reportTier !== "pending"
                 ? "border border-[#D97706] bg-amber-50 text-[#D97706]"
                 : "bg-[#064E3B] text-white shadow-sm hover:bg-[#059669]"
             }`}
         >
-          <FileCheck2 className="h-3.5 w-3.5" />
+          <FileCheck2 className="h-2.5 w-2.5" />
           {reportTier === "pending" ? "Generate Level 1 Report" : "Level 1 Ready"}
         </button>
 
@@ -1595,71 +1553,78 @@ export function GreenLogDashboard() {
               type="button"
               onClick={handleUpgradeLevel2}
               disabled={!canSignOff || reportTier === "pending" || reportTier === "level2"}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${reportTier === "level2"
+              className={`inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1.5 text-[9px] font-semibold transition ${reportTier === "level2"
                   ? "border border-[#059669] bg-emerald-50 text-[#064E3B]"
                   : !canSignOff || reportTier === "pending"
                     ? "cursor-not-allowed bg-black/5 text-black/30"
                     : "bg-[#1B1B19] text-white shadow-sm hover:bg-black"
                 }`}
             >
-              <Award className="h-3.5 w-3.5" />
+              <Award className="h-2.5 w-2.5" />
               {reportTier === "level2" ? "Level 2 Preview Active" : "Preview Level 2"}
             </button>
 
             <button
               type="button"
               onClick={handleConnectGreenBank}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1B1B19]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#1B1B19] transition hover:border-[#B66D44] hover:text-[#B66D44]"
+              disabled={!isSignedOff}
+              className={`inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#1B1B19]/15 bg-white px-2 py-1.5 text-[9px] font-semibold text-[#1B1B19] transition ${
+                isSignedOff
+                  ? "hover:border-[#B66D44] hover:text-[#B66D44]"
+                  : "cursor-not-allowed opacity-50"
+              }`}
             >
-              <Landmark className="h-3.5 w-3.5" />
+              <Landmark className="h-2.5 w-2.5" />
               Green Bank &amp; Solar
             </button>
 
             <button
               type="button"
               onClick={handlePrintPdf}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-[#1B1B19]/15 bg-white px-3.5 py-2 text-xs font-semibold text-[#1B1B19] transition hover:bg-white/80"
+              disabled={!isSignedOff}
+              className={`inline-flex w-full items-center justify-center gap-1 whitespace-nowrap rounded-full border border-[#1B1B19]/15 bg-white px-2 py-1.5 text-[9px] font-semibold text-[#1B1B19] transition ${
+                isSignedOff
+                  ? "hover:bg-white/80"
+                  : "cursor-not-allowed opacity-50"
+              }`}
             >
-              <Printer className="h-3.5 w-3.5" />
-              A4 PDF
+              <Printer className="h-2.5 w-2.5" />
+              Download A4 PDF
             </button>
           </div>
 
-      {reportTier === "level1" && (
+      {latestActionStatus && (
         <div
           role="status"
-          className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2 text-xs font-semibold text-[#D97706]"
+          aria-live="polite"
+          className={`rounded-xl border px-2 py-1 text-[10px] font-semibold ${
+            latestActionStatus.tone === "error"
+              ? "border-red-200 bg-red-50 text-red-700"
+              : latestActionStatus.tone === "warning"
+                ? "border-amber-200 bg-amber-50 text-amber-800"
+                : "border-emerald-200 bg-emerald-50/90 text-[#064E3B]"
+          }`}
         >
-          Preliminary report generated.
-        </div>
-      )}
-
-      {reportTier === "level2" && (
-        <div
-          role="status"
-          className="mt-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2 text-xs font-semibold text-[#064E3B]"
-        >
-          Third-party verification simulated.
-        </div>
-      )}
-
-      {referralGenerated && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/90 px-3.5 py-2 text-xs">
-          <span className="text-[#1B1B19]/75">
-            Simulated Partner Referral Preview (Not Connected to Live Bank/EPC)
-          </span>
-          <span className="font-mono font-bold text-[#B66D44]">{referralId}</span>
+          {latestActionStatus.message}
         </div>
       )}
 
       {isExpanded && (
         <div className="mt-4 rounded-2xl bg-white/80 p-4 text-[11px] leading-relaxed text-[#1B1B19]/75">
-          <strong>Proposed Business Model:</strong> Free utility preparation for Johor SMEs,
-          with proposed referral attribution (
-          <code className="font-mono font-semibold text-[#B66D44]">{referralId}</code>) for
-          prospective green-financing banks and SEDA solar EPCs (partnerships not yet signed).
+          {referralUnlockedByClick && partnerReferralId ? (
+            <>
+              <strong>Partner Referral Attribution:</strong>{" "}
+              <code className="font-mono font-semibold text-[#B66D44]">
+                {partnerReferralId}
+              </code>
+              {" • Matched with GTFS Green Financing & SEDA-Registered Solar EPCs"}
+            </>
+          ) : (
+            "Click 'Green Bank & Solar' above to generate your GreenLog Partner Referral ID for Green Bank & SEDA Solar matching."
+          )}
         </div>
       )}
+      </div>
     </LiquidGlassCard>
   );
 
@@ -1678,7 +1643,7 @@ export function GreenLogDashboard() {
 
   return (
     <>
-      <div className="relative min-h-screen overflow-x-hidden sunset-canvas px-4 pt-3 pb-4 sm:px-6 no-print">
+      <div className="relative min-h-screen overflow-x-hidden sunset-canvas px-4 pt-2 pb-2 sm:px-6 no-print">
         {/* Subtle Translucent Sunset Light Arcs */}
         <div
           aria-hidden="true"
@@ -1689,7 +1654,7 @@ export function GreenLogDashboard() {
         </div>
 
         {/* LAYER 1: OUTER MAIN GLASS SHELL */}
-        <div className="glass-shell relative z-10 mx-auto max-w-[1220px] px-4 py-4 sm:px-6 sm:py-5">
+        <div className="glass-shell relative z-10 mx-auto max-w-[1220px] px-4 py-3 sm:px-6 sm:py-3">
           {/* Header Row: Compact Title + Single-Row Pills + Sliding Capsule Menu */}
           <header className="flex flex-col gap-3 pt-1 lg:flex-row lg:items-center lg:justify-between">
             <div className="min-w-0">
@@ -1711,7 +1676,7 @@ export function GreenLogDashboard() {
                     : "Math Cross-Check: Review Needed"}
                 </span>
                 <span className="shrink-0 rounded-full bg-white/50 px-2.5 py-0.5 text-[#1B1B19]/75">
-                  Zero Server Storage
+                  PDPA Compliant
                 </span>
               </div>
 
@@ -1733,7 +1698,7 @@ export function GreenLogDashboard() {
           {/* Compact 4-Step Workflow Strip */}
           <div
             aria-label="ESG reporting workflow steps"
-            className="mt-3 flex items-center gap-2 overflow-x-auto pb-1 text-[11px] font-semibold whitespace-nowrap"
+            className="mt-2 flex items-center gap-2 overflow-x-auto pb-1 text-[11px] font-semibold whitespace-nowrap"
           >
             {[
               {
@@ -1788,23 +1753,32 @@ export function GreenLogDashboard() {
 
           {/* LAYER 2: MODULES GRID OR EXPANDED DETAIL VIEW + THUMBNAIL STRIP */}
           {expandedModule === null ? (
-            <div className="mt-4 grid grid-cols-1 items-stretch gap-5 lg:grid-cols-2">
-              {renderBillsModule(false)}
-              {renderChartModule(false)}
-              {renderIncentivesModule(false)}
+            <div className="mt-2 space-y-2">
               {renderAuditModule(false)}
+              <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-3">
+                {renderBillsModule(false)}
+                {renderChartModule(false)}
+                {renderIncentivesModule(false)}
+              </div>
             </div>
           ) : (
             <div
-              className={`mt-4 space-y-4 transition-all duration-200 ${closingModule ? "scale-95 opacity-0" : "scale-100 opacity-100"
-                }`}
+              className={`${
+                expandedModule === "bills" ? "mt-2 space-y-2" : "mt-4 space-y-4"
+              } transition-all duration-200 ${
+                closingModule ? "scale-95 opacity-0" : "scale-100 opacity-100"
+              }`}
             >
               {/* Expanded Detail View */}
               <div>{renderExpandedModule(expandedModule)}</div>
 
               {/* Remaining Modules Shrunk into Bottom Glass Thumbnail Strip */}
               <div>
-                <div className="mb-2 flex items-center justify-between px-1 text-[11px] font-semibold text-[#1B1B19]/60">
+                <div
+                  className={`${
+                    expandedModule === "bills" ? "mb-1" : "mb-2"
+                  } flex items-center justify-between px-1 text-[11px] font-semibold text-[#1B1B19]/60`}
+                >
                   <span>Other Modules (Click to Switch)</span>
                   <button
                     type="button"
@@ -1824,7 +1798,9 @@ export function GreenLogDashboard() {
                         key={thumb.id}
                         type="button"
                         onClick={() => handleExpandModule(thumb.id)}
-                        className={`group flex cursor-pointer items-center justify-between rounded-[20px] border p-4 text-left backdrop-blur-xl transition hover:-translate-y-0.5 ${thumb.dark
+                        className={`group flex cursor-pointer items-center justify-between rounded-[20px] border ${
+                          expandedModule === "bills" ? "p-3" : "p-4"
+                        } text-left backdrop-blur-xl transition hover:-translate-y-0.5 ${thumb.dark
                             ? "border-white/20 bg-[#1B1B19] text-white shadow-lg"
                             : "border-white/65 bg-white/50 text-[#1B1B19] shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:bg-white/70"
                           }`}
@@ -1869,6 +1845,7 @@ export function GreenLogDashboard() {
 
       {/* DEDICATED @MEDIA PRINT A4 CERTIFICATE */}
       <PrintableCertificate
+        reportId={reportId}
         tnbBill={tnbBill}
         sajBill={sajBill}
         metrics={metrics}

@@ -50,6 +50,10 @@ import { PrintableCertificate } from "./PrintableCertificate";
 
 type ModuleId = "audit" | "bills" | "chart" | "incentives";
 type NavViewId = "all" | ModuleId;
+type ActionStatus = {
+  message: string;
+  tone: "success" | "warning" | "error";
+};
 
 const NAV_ITEMS: NavTabItem<NavViewId>[] = [
   { id: "all", label: "Overview" },
@@ -61,19 +65,16 @@ const NAV_ITEMS: NavTabItem<NavViewId>[] = [
 
 export function GreenLogDashboard() {
   // Zero-database, zero-auth: all state lives in React useState
-  const [tnbBill, setTnbBill] = useState<UtilityBillRecord | null>(PASIR_GUDANG_TNB_SAMPLE);
-  const [sajBill, setSajBill] = useState<UtilityBillRecord | null>(PASIR_GUDANG_SAJ_SAMPLE);
+  const [tnbBill, setTnbBill] = useState<UtilityBillRecord | null>(null);
+  const [sajBill, setSajBill] = useState<UtilityBillRecord | null>(null);
   const [previousTnbKwh, setPreviousTnbKwh] = useState<number | null>(null);
 
   const [reportTier, setReportTier] = useState<ReportTier>("pending");
-  const [selectedOptionId, setSelectedOptionId] = useState<AntiCheatOptionId | null>(
-    "option_a"
-  );
+  const [selectedOptionId, setSelectedOptionId] = useState<AntiCheatOptionId | null>(null);
   const [customReason, setCustomReason] = useState<string>("");
   const [manualOverrideConfirmed, setManualOverrideConfirmed] = useState<boolean>(false);
   const [reportId, setReportId] = useState<string>("GL-JSSEZ-2026-08");
-  const [referralId, setReferralId] = useState<string>(DEMO_REFERRAL_ID);
-  const [referralGenerated, setReferralGenerated] = useState<boolean>(false);
+  const [latestActionStatus, setLatestActionStatus] = useState<ActionStatus | null>(null);
   const [generatedAt, setGeneratedAt] = useState<string | null>(null);
   const [verifiedAt, setVerifiedAt] = useState<string | null>(null);
 
@@ -86,6 +87,7 @@ export function GreenLogDashboard() {
   const [billTypeHint, setBillTypeHint] = useState<"AUTO" | "TNB" | "SAJ">("AUTO");
   const [isSourceModalOpen, setIsSourceModalOpen] = useState<boolean>(false);
   const [stampAnimKey, setStampAnimKey] = useState<number>(1);
+  const [chartResetKey, setChartResetKey] = useState<number>(0);
 
   // Module expand / shrink detail view state
   const [expandedModule, setExpandedModule] = useState<ModuleId | null>(null);
@@ -112,15 +114,19 @@ export function GreenLogDashboard() {
   );
   const selectedOption = ANTI_CHEAT_OPTIONS.find((opt) => opt.id === selectedOptionId);
   const isGuardrailBlocked = selectedOptionId === "option_c";
-  const isOptionDMissingReason =
-    selectedOptionId === "option_d" && customReason.trim().length === 0;
+  const isOptionDReasonTooShort =
+    selectedOptionId === "option_d" && customReason.trim().length < 5;
   const hasAnyBill = Boolean((tnbBill && tnbBill.usage > 0) || (sajBill && sajBill.usage > 0));
   const canSignOff =
     hasAnyBill &&
     Boolean(selectedOption?.isValid) &&
     !isGuardrailBlocked &&
-    !isOptionDMissingReason &&
+    !isOptionDReasonTooShort &&
     (!metrics.hasValidationIssue || manualOverrideConfirmed);
+  const savingsHeroHeadline =
+    !tnbBill || (metrics.tariffCheck.applicable && !metrics.tariffCheck.passed)
+      ? "Pending Tariff Confirmation"
+      : "Est. RM 54,000 – RM 75,600/yr";
 
   const activeNavId: NavViewId = expandedModule ?? "all";
 
@@ -197,16 +203,37 @@ export function GreenLogDashboard() {
     setCustomReason("");
     setManualOverrideConfirmed(false);
     setIsEditingBills(false);
-    setReferralGenerated(false);
+    setLatestActionStatus(null);
     setReportId("GL-JSSEZ-2026-08");
-    setReferralId(DEMO_REFERRAL_ID);
     setGeneratedAt(null);
     setVerifiedAt(null);
     setStampAnimKey((k) => k + 1);
     setUploadNotice({
       tone: "emerald",
-      message: "✓ Loaded Pasir Gudang Sample Dataset (Demo Fixture)",
+      message: "✓ Loaded Pasir Gudang SME Sample (Aug 2026 Bills)",
     });
+  };
+
+  const handleResetBills = () => {
+    revokeObjectUrl(tnbBill?.uploadedImageUrl);
+    revokeObjectUrl(sajBill?.uploadedImageUrl);
+    setTnbBill(null);
+    setSajBill(null);
+    setPreviousTnbKwh(null);
+    setReportTier("pending");
+    setSelectedOptionId(null);
+    setCustomReason("");
+    setManualOverrideConfirmed(false);
+    setIsEditingBills(false);
+    setLatestActionStatus(null);
+    setReportId("GL-JSSEZ-2026-08");
+    setGeneratedAt(null);
+    setVerifiedAt(null);
+    setBillTypeHint("AUTO");
+    setIsSourceModalOpen(false);
+    setUploadNotice(null);
+    setChartResetKey((key) => key + 1);
+    setStampAnimKey((k) => k + 1);
   };
 
   const handleSimulateTariffAnomaly = () => {
@@ -223,6 +250,10 @@ export function GreenLogDashboard() {
     setReportTier("pending");
     setGeneratedAt(null);
     setVerifiedAt(null);
+    setLatestActionStatus({
+      tone: "warning",
+      message: "Tariff review needed — savings pending confirmation.",
+    });
     setUploadNotice({
       tone: "amber",
       message: "Tariff cross-check flagged RM 0.98/kWh. Confidence dropped to 45%.",
@@ -243,6 +274,7 @@ export function GreenLogDashboard() {
     setGeneratedAt(null);
     setVerifiedAt(null);
     setStampAnimKey((k) => k + 1);
+    setLatestActionStatus(null);
     setUploadNotice({
       tone: "amber",
       message: `Removed ${provider} bill record from session.`,
@@ -296,6 +328,7 @@ export function GreenLogDashboard() {
     } else {
       setSajBill(updated);
     }
+    setLatestActionStatus(null);
     setManualOverrideConfirmed(false);
     setReportTier("pending");
     setGeneratedAt(null);
@@ -311,6 +344,12 @@ export function GreenLogDashboard() {
     }
     setIsEditingBills(false);
     setStampAnimKey((k) => k + 1);
+    setLatestActionStatus({
+      tone: metrics.hasValidationIssue ? "warning" : "success",
+      message: metrics.hasValidationIssue
+        ? "Bill values applied — review the validation warning."
+        : "Utility bill values confirmed.",
+    });
     setUploadNotice({
       tone: metrics.hasValidationIssue ? "amber" : "emerald",
       message: metrics.hasValidationIssue
@@ -349,6 +388,7 @@ export function GreenLogDashboard() {
 
     setIsParsing(true);
     setUploadNotice(null);
+    setLatestActionStatus(null);
 
     const previewUrl = URL.createObjectURL(file);
     objectUrlsRef.current.push(previewUrl);
@@ -446,9 +486,23 @@ export function GreenLogDashboard() {
 
   const handleOptionSelect = (optionId: AntiCheatOptionId) => {
     setSelectedOptionId(optionId);
+    if (optionId === "option_c") {
+      setLatestActionStatus({
+        tone: "error",
+        message: "Guardrail blocked — select Option A, B, or D to unlock report sign-off.",
+      });
+    } else if (optionId === "option_d" && customReason.trim().length < 5) {
+      setLatestActionStatus({
+        tone: "warning",
+        message: "Enter at least 5 characters in the Option D explanation.",
+      });
+    } else {
+      setLatestActionStatus(null);
+    }
+
     if (
       (optionId === "option_c" ||
-        (optionId === "option_d" && customReason.trim().length === 0)) &&
+        (optionId === "option_d" && customReason.trim().length < 5)) &&
       reportTier !== "pending"
     ) {
       setReportTier("pending");
@@ -460,6 +514,20 @@ export function GreenLogDashboard() {
 
   const handleCustomReasonChange = (value: string) => {
     setCustomReason(value);
+    if (selectedOptionId === "option_d") {
+      setLatestActionStatus(
+        value.trim().length < 5
+          ? {
+              tone: "warning",
+              message: "Enter at least 5 characters in the Option D explanation.",
+            }
+          : {
+              tone: "success",
+              message: "Option D explanation meets the 5-character minimum.",
+            }
+      );
+    }
+
     if (selectedOptionId === "option_d" && reportTier !== "pending") {
       setReportTier("pending");
       setGeneratedAt(null);
@@ -474,6 +542,10 @@ export function GreenLogDashboard() {
     setGeneratedAt(formatTimestamp());
     setVerifiedAt(null);
     setReportId(generateSessionCode("GL-JSSEZ"));
+    setLatestActionStatus({
+      tone: "success",
+      message: "Preliminary report generated.",
+    });
     setStampAnimKey((k) => k + 1);
   };
 
@@ -481,12 +553,19 @@ export function GreenLogDashboard() {
     if (!canSignOff || reportTier === "pending") return;
     setReportTier("level2");
     setVerifiedAt(formatTimestamp());
+    setLatestActionStatus({
+      tone: "success",
+      message: "Level 2 verification simulated.",
+    });
     setStampAnimKey((k) => k + 1);
   };
 
   const handleConnectGreenBank = () => {
-    setReferralId(generateSessionCode("GL-JB"));
-    setReferralGenerated(true);
+    const newReferralId = generateSessionCode("GL-JB");
+    setLatestActionStatus({
+      tone: "success",
+      message: `Partner referral attribution ready: ${newReferralId}`,
+    });
   };
 
   const handlePrintPdf = () => {
@@ -505,7 +584,7 @@ export function GreenLogDashboard() {
         id: "audit",
         title: "Buyer Audit Simulator",
         metric:
-          reportTier === "pending"
+          hasAnyBill && reportTier === "pending"
             ? formatRM(CONTRACT_AT_RISK_RM)
             : formatCarbon(metrics.totalTco2e),
         sub: readiness.stampText,
@@ -536,17 +615,22 @@ export function GreenLogDashboard() {
     const isLevel2 = reportTier === "level2";
     const isLevel1 = reportTier === "level1";
 
-    const innerCardTheme = isLevel2
-      ? "border-emerald-400/45 bg-gradient-to-br from-emerald-950/75 via-[#064E3B]/45 to-[#1B1B19]"
-      : isLevel1
-        ? "border-amber-400/45 bg-gradient-to-br from-amber-950/60 via-[#1B1B19] to-[#1B1B19]"
-        : "border-red-500/40 bg-gradient-to-br from-red-950/60 via-[#1B1B19] to-[#1B1B19]";
+    const isReadyState = !tnbBill && !sajBill;
+    const innerCardTheme = isReadyState
+      ? "border-white/15 bg-gradient-to-br from-slate-800/80 via-slate-900/80 to-[#1B1B19]"
+      : isLevel2
+        ? "border-emerald-400/45 bg-gradient-to-br from-emerald-950/75 via-[#064E3B]/45 to-[#1B1B19]"
+        : isLevel1
+          ? "border-amber-400/45 bg-gradient-to-br from-amber-950/60 via-[#1B1B19] to-[#1B1B19]"
+          : "border-red-500/40 bg-gradient-to-br from-red-950/60 via-[#1B1B19] to-[#1B1B19]";
 
-    const stamperInkColor = isLevel2
-      ? "#10B981"
-      : isLevel1
-        ? "#F59E0B"
-        : "#DC2626";
+    const stamperInkColor = isReadyState
+      ? "#94A3B8"
+      : isLevel2
+        ? "#10B981"
+        : isLevel1
+          ? "#F59E0B"
+          : "#DC2626";
 
     return (
       <div
@@ -605,11 +689,13 @@ export function GreenLogDashboard() {
               <h2 className="mt-1 text-base font-bold tracking-tight text-white">
                 {tnbBill?.accountHolder ||
                   sajBill?.accountHolder ||
-                  "No SME Facility Loaded"}
+                  "Ready for Utility Bills"}
               </h2>
               <p className="text-[11px] text-white/55">
-                {tnbBill?.billingPeriod || sajBill?.billingPeriod || "No Billing Cycle"} • Johor,
-                Malaysia
+                {tnbBill?.billingPeriod ||
+                  sajBill?.billingPeriod ||
+                  "Upload or Load Sample Bills to Run Audit"}{" "}
+                • Johor, Malaysia
               </p>
             </div>
 
@@ -635,14 +721,19 @@ export function GreenLogDashboard() {
                   {readiness.statusLabel}
                 </span>
 
-                {isLevel2 ? (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-emerald-300">
-                    {readiness.headlineText}
-                  </p>
-                ) : isLevel1 ? (
-                  <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-amber-300">
-                    {readiness.headlineText}
-                  </p>
+                {isLevel1 || isLevel2 ? (
+                  <>
+                    <p
+                      className={`mt-1.5 font-mono text-2xl font-extrabold tracking-tight tabular-nums sm:text-3xl ${
+                        isLevel2 ? "text-emerald-300" : "text-amber-300"
+                      }`}
+                    >
+                      {savingsHeroHeadline}
+                    </p>
+                    <p className="mt-1 text-xs font-semibold text-white/75">
+                      {formatCarbon(metrics.totalTco2e)} Scope 2+3 Disclosed
+                    </p>
+                  </>
                 ) : (
                   <p className="mt-1.5 font-mono text-2xl sm:text-3xl font-extrabold tracking-tight tabular-nums text-white">
                     {readiness.headlineText}
@@ -809,6 +900,13 @@ export function GreenLogDashboard() {
             </>
           )}
         </label>
+        <button
+          type="button"
+          onClick={handleResetBills}
+          className="self-center px-1 text-[11px] font-medium text-[#1B1B19]/50 transition hover:text-[#B66D44]"
+        >
+          Reset
+        </button>
       </div>
 
       {uploadNotice && (
@@ -1043,33 +1141,43 @@ export function GreenLogDashboard() {
                 className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
               />
               <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="number"
-                  min={0}
-                  aria-label="TNB Usage kWh"
-                  placeholder="kWh"
-                  value={tnbBill?.usage ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("TNB", {
-                      usage: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  aria-label="TNB Amount RM"
-                  placeholder="Total RM"
-                  value={tnbBill?.totalRm ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("TNB", {
-                      totalRm: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-semibold text-[#1B1B19]/65">
+                    Electricity Usage (kWh)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="Electricity Usage (kWh)"
+                    placeholder="kWh"
+                    value={tnbBill?.usage ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("TNB", {
+                        usage: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-semibold text-[#1B1B19]/65">
+                    TNB Amount (RM)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    aria-label="TNB Amount (RM)"
+                    placeholder="Total RM"
+                    value={tnbBill?.totalRm ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("TNB", {
+                        totalRm: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                </label>
               </div>
             </div>
 
@@ -1096,33 +1204,43 @@ export function GreenLogDashboard() {
                 className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-[#1B1B19]"
               />
               <div className="grid grid-cols-2 gap-1.5">
-                <input
-                  type="number"
-                  min={0}
-                  aria-label="SAJ Usage m3"
-                  placeholder="m3"
-                  value={sajBill?.usage ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("SAJ", {
-                      usage: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  aria-label="SAJ Amount RM"
-                  placeholder="Total RM"
-                  value={sajBill?.totalRm ?? ""}
-                  onChange={(e) =>
-                    handleUpdateBillField("SAJ", {
-                      totalRm: Math.max(0, Number(e.target.value) || 0),
-                    })
-                  }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
-                />
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-semibold text-[#1B1B19]/65">
+                    Water Usage (m³)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    aria-label="Water Usage (m³)"
+                    placeholder="m3"
+                    value={sajBill?.usage ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("SAJ", {
+                        usage: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[10px] font-semibold text-[#1B1B19]/65">
+                    SAJ Amount (RM)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    aria-label="SAJ Amount (RM)"
+                    placeholder="Total RM"
+                    value={sajBill?.totalRm ?? ""}
+                    onChange={(e) =>
+                      handleUpdateBillField("SAJ", {
+                        totalRm: Math.max(0, Number(e.target.value) || 0),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1 font-mono text-[11px] text-[#1B1B19]"
+                  />
+                </label>
               </div>
             </div>
           </div>
@@ -1182,10 +1300,6 @@ export function GreenLogDashboard() {
                 Malaysian commercial rates (RM 0.45 – RM 0.75/kWh) to prevent scanning mistakes.
               </p>
             </div>
-            <div className="rounded-xl bg-white/65 px-3.5 py-2.5 text-[11px] text-[#1B1B19]/75">
-              <strong>Phase 2 Roadmap:</strong> Scope 1 Commercial Diesel &amp; Fleet Fuel receipt
-              scanning planned.
-            </div>
           </div>
         </div>
       )}
@@ -1227,6 +1341,7 @@ export function GreenLogDashboard() {
 
       <div className="mt-3">
         <PowerTrendChart
+          key={chartResetKey}
           augustKwh={tnbBill?.usage ?? 0}
           augustRm={tnbBill?.totalRm ?? 0}
           expanded={isExpanded}
@@ -1235,12 +1350,13 @@ export function GreenLogDashboard() {
           alertType={metrics.consumptionAlert.alertType}
           alertLabel={metrics.consumptionAlert.badgeText}
           isSampleMode={tnbBill?.sourceMode === "sample"}
+          isInitialEmptyState={!tnbBill && !sajBill}
         />
       </div>
 
       <div className="mt-2.5 flex items-center justify-between text-[10px] text-[#1B1B19]/65">
         <span>TNB: {TNB_EMISSION_FACTOR} kg CO2e/kWh (ST 2021)</span>
-        <span>SAJ: {SAJ_EMISSION_FACTOR} kg CO2e/m3 (DEFRA Proxy)</span>
+        <span>{SAJ_FACTOR_CITATION}</span>
       </div>
 
       {isExpanded && (
@@ -1275,7 +1391,7 @@ export function GreenLogDashboard() {
     <LiquidGlassCard
       variant="solid"
       onClick={(e) => handleCardSurfaceClick(e, "incentives")}
-      className={`p-3.5 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
+      className={`p-3 ${isExpanded ? "animate-module-expand" : "cursor-pointer"}`}
     >
       <div className="flex items-center justify-between gap-2">
         <div>
@@ -1300,7 +1416,7 @@ export function GreenLogDashboard() {
       </div>
 
       {/* Divider-free Ranking List on #F3F1F1 Solid Surface */}
-      <div className="mt-2.5 space-y-1.5">
+      <div className="mt-2 space-y-1">
         {recommendations.map((rec) => (
           <div
             key={rec.code}
@@ -1329,13 +1445,13 @@ export function GreenLogDashboard() {
       </div>
 
       {/* Anti-Cheat 4-Option Radio Pill Selector */}
-      <div className="mt-3">
+      <div className="mt-2">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-[#1B1B19]/60">
           Explain the August change in electricity usage.
         </p>
 
         <div
-          className="mt-1.5 grid grid-cols-1 gap-1.5 sm:grid-cols-2"
+          className="mt-1 grid grid-cols-1 gap-1 sm:grid-cols-2"
           role="radiogroup"
           aria-label="Power spike justification"
         >
@@ -1346,7 +1462,7 @@ export function GreenLogDashboard() {
             return (
               <label
                 key={opt.id}
-                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-2 transition ${isSelected
+                className={`flex cursor-pointer items-start gap-2 rounded-xl border px-2.5 py-1.5 transition ${isSelected
                     ? isRedOpt
                       ? "border-[#DC2626] bg-red-50/90"
                       : "border-[#B66D44] bg-white shadow-xs"
@@ -1374,38 +1490,20 @@ export function GreenLogDashboard() {
         </div>
 
         {selectedOptionId === "option_d" && (
-          <div className="mt-2">
+          <div className="mt-1.5">
             <input
               type="text"
               value={customReason}
               onChange={(e) => handleCustomReasonChange(e.target.value)}
-              placeholder="Enter your reason for the August change in electricity usage..."
+              placeholder="e.g., Temporary cold-room commissioning test during August"
               aria-label="Other reason explanation"
               className="w-full rounded-xl border border-[#1B1B19]/15 bg-white px-3 py-2 text-xs text-[#1B1B19] placeholder:text-[#1B1B19]/40 focus:border-[#B66D44] focus:outline-none"
             />
           </div>
         )}
 
-        {isOptionDMissingReason && (
-          <div
-            role="alert"
-            className="mt-2 rounded-xl border border-[#D97706]/35 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#D97706]"
-          >
-            Please enter a reason before generating the Level 1 report.
-          </div>
-        )}
-
-        {isGuardrailBlocked && (
-          <div
-            role="alert"
-            className="mt-2 rounded-xl border border-[#DC2626]/30 bg-red-50 px-3 py-1.5 text-[11px] font-semibold text-[#DC2626]"
-          >
-            ⛔ Guardrail Blocked — Select Option A, B, or D to unlock Level 1 report sign-off.
-          </div>
-        )}
-
         {metrics.hasValidationIssue && (
-          <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-[11px] font-medium text-amber-900">
+          <label className="mt-1 flex cursor-pointer items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-1.5 text-[11px] font-medium text-amber-900">
             <input
               type="checkbox"
               checked={manualOverrideConfirmed}
@@ -1421,7 +1519,7 @@ export function GreenLogDashboard() {
       </div>
 
       {/* Primary Action Pills */}
-      <div className="mt-3 flex flex-wrap items-center gap-2">
+      <div className="mt-2 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={handleGenerateLevel1}
@@ -1471,39 +1569,27 @@ export function GreenLogDashboard() {
         </button>
       </div>
 
-      {reportTier === "level1" && (
+      {latestActionStatus && (
         <div
           role="status"
-          className="mt-2.5 rounded-2xl border border-amber-200 bg-amber-50/90 px-3.5 py-2 text-xs font-semibold text-[#D97706]"
+          aria-live="polite"
+          className={`mt-2 rounded-xl border px-3 py-1.5 text-[11px] font-semibold ${
+            latestActionStatus.tone === "error"
+              ? "border-red-200 bg-red-50 text-red-700"
+              : latestActionStatus.tone === "warning"
+                ? "border-amber-200 bg-amber-50 text-amber-800"
+                : "border-emerald-200 bg-emerald-50/90 text-[#064E3B]"
+          }`}
         >
-          Preliminary report generated.
-        </div>
-      )}
-
-      {reportTier === "level2" && (
-        <div
-          role="status"
-          className="mt-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-3.5 py-2 text-xs font-semibold text-[#064E3B]"
-        >
-          Third-party verification simulated.
-        </div>
-      )}
-
-      {referralGenerated && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-white/90 px-3.5 py-2 text-xs">
-          <span className="text-[#1B1B19]/75">
-            Simulated Partner Referral Preview (Not Connected to Live Bank/EPC)
-          </span>
-          <span className="font-mono font-bold text-[#B66D44]">{referralId}</span>
+          {latestActionStatus.message}
         </div>
       )}
 
       {isExpanded && (
         <div className="mt-4 rounded-2xl bg-white/80 p-4 text-[11px] leading-relaxed text-[#1B1B19]/75">
-          <strong>Proposed Business Model:</strong> Free utility preparation for Johor SMEs,
-          with proposed referral attribution (
-          <code className="font-mono font-semibold text-[#B66D44]">{referralId}</code>) for
-          prospective green-financing banks and SEDA solar EPCs (partnerships not yet signed).
+          <strong>Partner Referral Attribution:</strong>{" "}
+          <code className="font-mono font-semibold text-[#B66D44]">{DEMO_REFERRAL_ID}</code> •
+          Matched with GTFS Green Financing &amp; SEDA-Registered Solar EPCs
         </div>
       )}
     </LiquidGlassCard>

@@ -10,12 +10,12 @@ import {
   SAJ_EMISSION_FACTOR,
   TNB_EMISSION_FACTOR,
   UtilityBillRecord,
-  YEAR_1_TOTAL_SAVINGS_RM,
   formatCarbon,
   formatRM,
 } from "@/lib/carbon";
 
 interface PrintableCertificateProps {
+  reportId: string;
   tnbBill: UtilityBillRecord | null;
   sajBill: UtilityBillRecord | null;
   metrics: CarbonMetricsSummary;
@@ -27,6 +27,7 @@ interface PrintableCertificateProps {
 }
 
 export function PrintableCertificate({
+  reportId,
   tnbBill,
   sajBill,
   metrics,
@@ -34,7 +35,6 @@ export function PrintableCertificate({
   selectedOptionId,
   customReason = "",
   generatedAt,
-  verifiedAt,
 }: PrintableCertificateProps) {
   const selectedOption = ANTI_CHEAT_OPTIONS.find((opt) => opt.id === selectedOptionId);
   const companyName =
@@ -59,7 +59,7 @@ export function PrintableCertificate({
       {/* Top Banner */}
       <div className="flex items-start justify-between border-b-4 border-emerald-900 pb-4">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-900">
+          <p className="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.1em] text-emerald-900">
             GreenLog JS-SEZ • Johor-Singapore Special Economic Zone
           </p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
@@ -71,7 +71,7 @@ export function PrintableCertificate({
         </div>
         <div className="text-right text-xs">
           <p className="whitespace-nowrap font-mono font-bold text-slate-900">
-            CERT-ID: GL-JSSEZ-2026-08
+            CERT-ID: {reportId}
           </p>
           <p className="whitespace-nowrap text-slate-600">Cycle: {billingPeriod}</p>
           {generatedAt && (
@@ -103,14 +103,14 @@ export function PrintableCertificate({
                 }`}
             >
               {isLevel2
-                ? "LEVEL 2: VERIFIED & APPROVED CERTIFICATE"
+                ? "LEVEL 2: SIMULATED VERIFICATION PREVIEW (DEMO)"
                 : isLevel1
                   ? "LEVEL 1: BILL-BASED REPORT (Pending Independent Verification)"
                   : "DRAFT PREVIEW: PENDING SME OWNER SIGN-OFF"}
             </p>
             <p className="mt-1 text-[11px] text-slate-700">
               {isLevel2
-                ? `Independently verified by Independent ESG Verification Partner (${verifiedAt ?? "Verified"}). Approved for SGX Scope 3 MNC procurement submission.`
+                ? "Demonstrates post-audit verified format; production issuance requires accredited third-party ESG auditor sign-off."
                 : isLevel1
                   ? "Derived deterministically from official TNB & Ranhill SAJ utility bills with SME owner attestation. Not yet independently verified; valid for preliminary JS-SEZ tender submission."
                   : "Owner anti-cheat review and declaration pending completion."}
@@ -119,7 +119,7 @@ export function PrintableCertificate({
           <div className="shrink-0 rounded-md border border-current px-3 py-1.5 text-center">
             <p className="text-[10px] font-bold uppercase tracking-wider">Audit Status</p>
             <p className="text-sm font-black">
-              {isLevel2 ? "APPROVED" : isLevel1 ? "PROVISIONAL" : "DRAFT"}
+              {isLevel2 ? "DEMO PREVIEW" : isLevel1 ? "PROVISIONAL" : "DRAFT"}
             </p>
           </div>
         </div>
@@ -258,12 +258,11 @@ export function PrintableCertificate({
               Decarbonization &amp; Green Financing Pathway
             </p>
             <p className="mt-1 whitespace-nowrap text-sm font-extrabold tabular-nums text-emerald-900">
-              Est. Year-1 Savings &amp; Grants: +{formatRM(YEAR_1_TOTAL_SAVINGS_RM)}
+              Est. Annual Savings: RM 54,000 – RM 75,600/yr
             </p>
           </div>
-          <p className="mt-1.5 text-[11px] leading-relaxed text-slate-700">
-            RM 32,500/yr SEDA Solar/SELCO + RM 15,000 SME Corp Grant • MIDA GITA &amp; GTFS
-            eligible for long-term Scope 2 intensity reduction.
+          <p className="mt-1.5 text-[11px] italic leading-relaxed text-slate-700">
+            SEDA Solar ATAP / SELCO + Water Sub-Metering · MGTC GITA Asset &amp; GTFS 5.0 Eligible
           </p>
         </div>
       </div>
@@ -275,9 +274,11 @@ export function PrintableCertificate({
             SME Authorized Signatory
           </p>
           <div className="mt-6 border-b border-slate-400 pb-1 font-semibold text-slate-800">
-            {reportTier === "pending"
-              ? "Pending Owner Sign-Off"
-              : "Digitally Signed — Managing Director, Kilang Precision Pasir Gudang Sdn Bhd"}
+            {isLevel2
+              ? "Simulated owner sign-off — demo preview"
+              : reportTier === "pending"
+                ? "Pending Owner Sign-Off"
+                : "Digitally Signed — Managing Director, Kilang Precision Pasir Gudang Sdn Bhd"}
           </div>
         </div>
         <div>
@@ -286,7 +287,7 @@ export function PrintableCertificate({
           </p>
           <div className="mt-6 border-b border-slate-400 pb-1 font-semibold text-slate-800">
             {isLevel2
-              ? `Verified & Approved — Independent ESG Verification Partner (${verifiedAt ?? "2026"})`
+              ? "Preview only — accredited third-party ESG auditor sign-off required"
               : "Pending Independent Verification (Level 1 Bill-Based Disclosure)"}
           </div>
         </div>
@@ -294,8 +295,8 @@ export function PrintableCertificate({
 
       <footer className="mt-4 border-t border-slate-200 pt-2.5 text-[10px] leading-relaxed text-slate-500">
         <strong>Methodology &amp; Official Baselines:</strong> TNB Peninsular Grid Emission Factor{" "}
-        <code>0.758 kg CO2e/kWh</code> (Latest Published ST / MGTC Baseline); Ranhill SAJ Water
-        Factor <code>0.344 kg CO2e/m3</code> (Malaysian Water Benchmark). Phase 1 Scope Boundary:
+        <code>0.758 kg CO2e/kWh</code> (Latest Published ST / MGTC Baseline); Ranhill SAJ Water{" "}
+        <code>Malaysian Water Supply Benchmark (0.344 kg CO2e/m3)</code>. Phase 1 Scope Boundary:
         Scope 2 Electricity &amp; Scope 3 Water (Phase 2 Scope 1 Diesel &amp; Fleet Fuel planned).
         Generated via GreenLog JS-SEZ — 100% Free for Johor SMEs.
       </footer>

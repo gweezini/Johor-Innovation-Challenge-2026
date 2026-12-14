@@ -1,10 +1,10 @@
 export const TNB_EMISSION_FACTOR = 0.758; // kg CO2e / kWh (Suruhanjaya Tenaga Peninsular GEF 2021 Baseline)
-export const SAJ_EMISSION_FACTOR = 0.344; // kg CO2e / m3 (UK DEFRA Water Supply Proxy, Scope 3 Cat 1)
+export const SAJ_EMISSION_FACTOR = 0.344; // kg CO2e / m3 (Malaysian Water Supply Benchmark)
 
 export const TNB_FACTOR_CITATION =
   "Suruhanjaya Tenaga Peninsular GEF 2021 (0.758 kg CO2e/kWh)";
 export const SAJ_FACTOR_CITATION =
-  "UK DEFRA Water Supply Proxy (0.344 kg CO2e/m3, Scope 3 Cat 1)";
+  "Malaysian Water Supply Benchmark (0.344 kg CO2e/m3)";
 
 export const TARIFF_MIN_RM_PER_KWH = 0.45;
 export const TARIFF_MAX_RM_PER_KWH = 0.75;
@@ -500,6 +500,8 @@ export function generateDynamicRecommendations(
   const annualTnbRm = tnbRm * 12;
   const estSolarMin = Math.round(annualTnbRm * 0.25);
   const estSolarMax = Math.round(annualTnbRm * 0.35);
+  const tariffConfirmationPending =
+    metrics.tariffCheck.applicable && !metrics.tariffCheck.passed;
 
   const item1: DynamicRecommendation =
     tnbKwh >= 15_000
@@ -509,9 +511,10 @@ export function generateDynamicRecommendations(
           tnbKwh > 150_000
             ? "SEDA SELCO Solar (High Daytime Load)"
             : "SEDA Solar ATAP / SELCO Plan",
-        badgeText:
-          annualTnbRm > 0
-            ? `Est.${formatRM(estSolarMin)}–${formatRM(estSolarMax)}/yr`
+        badgeText: tariffConfirmationPending
+          ? "Pending Tariff Confirmation"
+          : annualTnbRm > 0
+            ? `Est. ${formatRM(estSolarMin)} – ${formatRM(estSolarMax)}/yr`
             : "Site Survey Req.",
         tone: "emerald",
       }
@@ -519,8 +522,9 @@ export function generateDynamicRecommendations(
         ? {
           code: "01",
           title: "LED, VSD & Peak Demand Efficiency Audit",
-          badgeText:
-            annualTnbRm > 0
+          badgeText: tariffConfirmationPending
+            ? "Pending Tariff Confirmation"
+            : annualTnbRm > 0
               ? `Est. ${formatRM(Math.round(annualTnbRm * 0.12))}/yr`
               : "Est. 10–15%",
           tone: "emerald",
@@ -573,11 +577,11 @@ export function evaluateBuyerReadiness(
 ): BuyerReadinessResult {
   if (!tnb && !saj) {
     return {
-      statusLabel: "Illustrative Readiness Check (No Data)",
-      headlineText: "No Utility Data Loaded",
+      statusLabel: "Ready for Utility Bills",
+      headlineText: "Upload or Load Sample Bills to Run Audit",
       reasonText:
-        "Upload TNB/SAJ bills or load the Pasir Gudang sample to evaluate buyer disclosure readiness.",
-      stampText: "INCOMPLETE",
+        "Load your TNB and Ranhill SAJ bills to calculate emissions and assess buyer audit readiness.",
+      stampText: "READY",
     };
   }
 

@@ -17,6 +17,7 @@ interface PowerTrendChartProps {
   alertType?: "increase" | "decrease" | "normal" | "insufficient_data";
   alertLabel?: string | null;
   isSampleMode?: boolean;
+  isInitialEmptyState?: boolean;
 }
 
 const BASE_RATE_RM_PER_KWH = 18_000 / 28_500;
@@ -30,6 +31,7 @@ export function PowerTrendChart({
   alertType = "insufficient_data",
   alertLabel = null,
   isSampleMode = true,
+  isInitialEmptyState = false,
 }: PowerTrendChartProps) {
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string>("Aug");
@@ -40,16 +42,18 @@ export function PowerTrendChart({
       ? augustRm
       : Math.round(resolvedAugKwh * BASE_RATE_RM_PER_KWH);
 
+  const isAwaitingAugBill = isInitialEmptyState && resolvedAugKwh === 0;
+  const showHistoricalBaseline = isSampleMode || isInitialEmptyState;
   const isAbnormal = alertType === "increase" || alertType === "decrease";
 
   const monthlySeries = [
-    { month: "Jan", kwh: isSampleMode ? 20_400 : 0 },
-    { month: "Feb", kwh: isSampleMode ? 21_100 : 0 },
-    { month: "Mar", kwh: isSampleMode ? 21_500 : 0 },
-    { month: "Apr", kwh: isSampleMode ? 20_900 : 0 },
-    { month: "May", kwh: isSampleMode ? 21_800 : 0 },
-    { month: "Jun", kwh: isSampleMode ? 21_300 : 0 },
-    { month: "Jul", kwh: isSampleMode ? SAMPLE_BASELINE_JULY_KWH : 0 },
+    { month: "Jan", kwh: showHistoricalBaseline ? 20_400 : 0 },
+    { month: "Feb", kwh: showHistoricalBaseline ? 21_100 : 0 },
+    { month: "Mar", kwh: showHistoricalBaseline ? 21_500 : 0 },
+    { month: "Apr", kwh: showHistoricalBaseline ? 20_900 : 0 },
+    { month: "May", kwh: showHistoricalBaseline ? 21_800 : 0 },
+    { month: "Jun", kwh: showHistoricalBaseline ? 21_300 : 0 },
+    { month: "Jul", kwh: showHistoricalBaseline ? SAMPLE_BASELINE_JULY_KWH : 0 },
     { month: "Aug", kwh: resolvedAugKwh, isCurrent: true, isAlert: isAbnormal },
   ].map((item) => {
     const rm =
@@ -75,7 +79,11 @@ export function PowerTrendChart({
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/50 bg-white/75 px-3 py-1.5 backdrop-blur-md shadow-lg">
         <div className="flex items-center gap-2">
           <span className="rounded-md bg-[#1B1B19] px-1.5 py-0.5 font-mono text-[10px] font-bold text-white">
-            {activePoint.month === "Aug" ? "Active Cycle" : `${activePoint.month} 2026`}
+            {activePoint.month === "Aug" && isAwaitingAugBill
+              ? "Awaiting Aug Bill"
+              : activePoint.month === "Aug"
+                ? "Active Cycle"
+                : `${activePoint.month} 2026`}
           </span>
           {activePoint.month === "Aug" &&
             hasComparisonData &&
@@ -85,18 +93,22 @@ export function PowerTrendChart({
                 {alertLabel}
               </span>
             )}
-          {activePoint.month === "Aug" && !hasComparisonData && (
+          {activePoint.month === "Aug" &&
+            !isAwaitingAugBill &&
+            !hasComparisonData && (
             <span className="rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-700">
               {variancePct === null ? "No Prior History" : "Normal"}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-3 font-mono text-[11px] font-semibold tabular-nums text-[#1B1B19]">
-          <span>{activePoint.kwh.toLocaleString("en-MY")} kWh</span>
-          <span className="text-[#B66D44]">{formatRM(activePoint.rm)}</span>
-          <span className="text-[#1B1B19]/70">{formatCarbon(activePoint.tco2e)}</span>
-        </div>
+        {!(activePoint.month === "Aug" && isAwaitingAugBill) && (
+          <div className="flex items-center gap-3 font-mono text-[11px] font-semibold tabular-nums text-[#1B1B19]">
+            <span>{activePoint.kwh.toLocaleString("en-MY")} kWh</span>
+            <span className="text-[#B66D44]">{formatRM(activePoint.rm)}</span>
+            <span className="text-[#1B1B19]/70">{formatCarbon(activePoint.tco2e)}</span>
+          </div>
+        )}
       </div>
 
         {/* Interactive Vertical Gradient Bars */}
@@ -105,8 +117,10 @@ export function PowerTrendChart({
           onMouseLeave={() => setHoveredMonth(null)}
         >
           {monthlySeries.map((point) => {
-            const pct =
-              point.kwh > 0
+            const isAwaitingMonth = point.month === "Aug" && isAwaitingAugBill;
+            const pct = isAwaitingMonth
+              ? 100
+              : point.kwh > 0
                 ? Math.min(100, Math.max(12, Math.round((point.kwh / maxCapacityKwh) * 100)))
                 : 6;
             const isActive = point.month === activeMonthName;
@@ -118,7 +132,11 @@ export function PowerTrendChart({
                 type="button"
                 onMouseEnter={() => setHoveredMonth(point.month)}
                 onClick={() => setSelectedMonth(point.month)}
-                aria-label={`${point.month} 2026: ${point.kwh.toLocaleString("en-MY")} kWh, ${formatRM(point.rm)}, ${formatCarbon(point.tco2e)}`}
+                aria-label={
+                  isAwaitingMonth
+                    ? "Aug 2026: Awaiting Aug Bill"
+                    : `${point.month} 2026: ${point.kwh.toLocaleString("en-MY")} kWh, ${formatRM(point.rm)}, ${formatCarbon(point.tco2e)}`
+                }
                 className="group flex flex-1 cursor-pointer flex-col items-center gap-1.5 focus:outline-none"
               >
                 {expanded && (
@@ -132,34 +150,42 @@ export function PowerTrendChart({
 
                 {/* Thin rounded-pill track wrapped in high-contrast frosted glass frame when hovered/selected */}
                 <div
-                className={`relative flex w-4 sm:w-[18px] items-end overflow-hidden rounded-full transition-all duration-300 ease-out ${barHeightClass} ${isActive
-                      ? isSpikeBar
-                        ? "scale-110 border-2 border-amber-600 bg-amber-500/15 backdrop-blur-md shadow-md"
-                        : "scale-110 border-2 border-slate-800 bg-slate-900/10 backdrop-blur-md shadow-md"
-                      : isSpikeBar
-                        ? "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-amber-600 group-hover:bg-amber-500/15 group-hover:backdrop-blur-md group-hover:shadow-md"
-                        : "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-slate-800 group-hover:bg-slate-900/10 group-hover:backdrop-blur-md group-hover:shadow-md"
-                    }`}
+                  className={`relative flex w-4 sm:w-[18px] items-end overflow-hidden rounded-full transition-all duration-300 ease-out ${barHeightClass} ${
+                    isAwaitingMonth
+                      ? "border border-dashed border-slate-400/80 bg-white/35"
+                      : isActive
+                        ? isSpikeBar
+                          ? "scale-110 border-2 border-amber-600 bg-amber-500/15 backdrop-blur-md shadow-md"
+                          : "scale-110 border-2 border-slate-800 bg-slate-900/10 backdrop-blur-md shadow-md"
+                        : isSpikeBar
+                          ? "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-amber-600 group-hover:bg-amber-500/15 group-hover:backdrop-blur-md group-hover:shadow-md"
+                          : "border border-transparent bg-[#1B1B19]/[0.07] group-hover:scale-110 group-hover:border-2 group-hover:border-slate-800 group-hover:bg-slate-900/10 group-hover:backdrop-blur-md group-hover:shadow-md"
+                  }`}
                 >
-                  <div
-                    style={{
-                      height: `${pct}%`,
-                      background:
-                        point.kwh > 0
-                          ? "linear-gradient(180deg, #E7A471 0%, #C5A0AB 100%)"
-                          : "rgba(27, 27, 25, 0.12)",
-                    }}
-                    className="w-full rounded-full transition-all duration-300"
-                  />
+                  {!isAwaitingMonth && (
+                    <div
+                      style={{
+                        height: `${pct}%`,
+                        background:
+                          point.kwh > 0
+                            ? "linear-gradient(180deg, #E7A471 0%, #C5A0AB 100%)"
+                            : "rgba(27, 27, 25, 0.12)",
+                      }}
+                      className="w-full rounded-full transition-all duration-300"
+                    />
+                  )}
                 </div>
 
                 <span
-                className={`text-[10px] font-bold tracking-tight transition-colors ${isActive
-                      ? "text-[#1B1B19]"
-                      : isSpikeBar
-                        ? "text-[#B66D44]"
-                        : "text-[#1B1B19]/55"
-                    }`}
+                  className={`text-[10px] font-bold tracking-tight transition-colors ${
+                    isAwaitingMonth
+                      ? "text-slate-500"
+                      : isActive
+                        ? "text-[#1B1B19]"
+                        : isSpikeBar
+                          ? "text-[#B66D44]"
+                          : "text-[#1B1B19]/55"
+                  }`}
                 >
                   {point.month}
                 </span>

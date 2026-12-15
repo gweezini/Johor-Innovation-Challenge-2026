@@ -9,10 +9,10 @@
 ---
 
 ## 🔗 Quick Access Links (Demo, Video, Slides & Report)
-* 🌐 **Live Interactive Web Prototype (Vercel):** [Click here to launch GreenLog JS-SEZ]([https://johor-innovation-challenge-2026.vercel.app/])
-* 🎬 **3-Minute Pitch & Demo Video:** [Watch Video Walkthrough]([https://drive.google.com/file/d/1Bw_vMS5PhrSuN29g_3iTRCcFpuhW9K52/view?usp=sharing])
-* 📊 **Presentation Deck (Canva PDF):** [View Pitch Slides]([https://github.com/gweezini/Johor-Innovation-Challenge-2026/blob/main/GreenLog_JS_SEZ%20Presentation%20Slide_.pdf])
-* 📄 **Official Project Report (PDF):** [Read Project Report]([https://github.com/gweezini/Johor-Innovation-Challenge-2026])
+* 🌐 **Live Interactive Web Prototype (Vercel):** [Click here to launch GreenLog JS-SEZ](https://johor-innovation-challenge-2026.vercel.app/)
+* 🎬 **3-Minute Pitch & Demo Video:** [Watch Video Walkthrough](https://drive.google.com/file/d/1Bw_vMS5PhrSuN29g_3iTRCcFpuhW9K52/view?usp=sharing)
+* 📊 **Presentation Deck (Canva PDF):** [View Pitch Slides](https://github.com/gweezini/Johor-Innovation-Challenge-2026/blob/main/GreenLog_JS_SEZ%20Presentation%20Slide_.pdf)
+* 📄 **Official Project Report (PDF):** [Read Project Report](https://github.com/gweezini/Johor-Innovation-Challenge-2026/blob/main/GreenLog_JS_SEZ%20Report.pdf)
 
 ---
 
